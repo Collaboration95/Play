@@ -2,7 +2,7 @@
 
 Every product becomes a 20-second game. Shoppers play it, a mystery box reveals the real product, and their score unlocks a voucher and a leaderboard rank. Sellers make a game for any product by describing it in a chat (typed or spoken); an AI designs it, writes it, tests it on a headless phone, repairs it, and publishes it to every shopper's feed live.
 
-- **Live:** https://playables.18-139-127-128.sslip.io (shopper app "Play") · https://playables.18-139-127-128.sslip.io/studio (Seller Studio)
+- **Live:** https://playables.18-139-127-128.sslip.io/home (pick a side) · https://playables.18-139-127-128.sslip.io (shopper app "Play") · https://playables.18-139-127-128.sslip.io/studio (Seller Studio)
 - **Demo flows, step by step with screenshots:** open `docs/demo-flows.html` in a browser
 - **Demo script:** `DEMO.md` · **Game format:** `GAME-CONTRACT.md`
 

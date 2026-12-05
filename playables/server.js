@@ -226,6 +226,7 @@ const server = createServer(async (req, res) => {
     // apps
     if (path === '/' || path === '/shop') return serveFile(res, webRoot, 'index.html');
     if (path === '/studio' || path === '/seller') return serveFile(res, webRoot, 'studio.html');
+    if (path === '/home' || path === '/start') return serveFile(res, webRoot, 'start.html'); // one link for judges: pick shopper or seller
     if (path === '/token') return token(res);
     return serveFile(res, webRoot, path.slice(1));
   } catch (e) {

@@ -8,7 +8,7 @@
 
 A cap, a sponge, a raincoat. Boring things get scrolled past. Play turns each one into a tiny game in a swipe feed. **Play for 20 seconds, a mystery box opens to the real product, and a good score unlocks a voucher.** Sellers make the game by describing it in a chat, and it reaches every shopper's phone the moment they hit publish.
 
-[**Try the shop ↗**](https://playables.18-139-127-128.sslip.io) · [**Seller Studio ↗**](https://playables.18-139-127-128.sslip.io/studio) · [**Build brief**](docs/build-brief.md)
+[**Open Play ↗**](https://playables.18-139-127-128.sslip.io/home) (pick shopper or seller) · [**Shop ↗**](https://playables.18-139-127-128.sslip.io) · [**Seller Studio ↗**](https://playables.18-139-127-128.sslip.io/studio) · [**Build brief**](docs/build-brief.md)
 
 ![The shopper app: tap Play on the home page, play a 20-second cap game, the box opens to the real cap with an RM5 voucher, then the product page shows the voucher applied](docs/images/shop.jpg)
 
@@ -45,7 +45,7 @@ echo "OPENAI_API_KEY=sk-..." > .env
 node --env-file=.env server.js
 ```
 
-Open **http://localhost:5130** for the shop and **http://localhost:5130/studio** for the Studio. The 16 handmade games and the shop work without a key. Building new games and voice input need one. Before a demo, `curl -XPOST localhost:5130/api/demo-reset` hides every game made in rehearsal.
+Open **http://localhost:5130/home** to pick a side, or go straight to **http://localhost:5130** for the shop and **http://localhost:5130/studio** for the Studio. The 16 handmade games and the shop work without a key. Building new games and voice input need one. Before a demo, `curl -XPOST localhost:5130/api/demo-reset` hides every game made in rehearsal.
 
 ## Also in this repo
 
