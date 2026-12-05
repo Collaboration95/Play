@@ -11,7 +11,7 @@
 | Required field | Information |
 |---|---|
 | Project name | Playable Commerce (working name) |
-| Registered team name | [Confirm] |
+| Registered team name | TeamBridge |
 | Team members | Frankie Kok; [confirm remaining registered members and spelling] |
 | Complete submission document | [Upload this document to an approved shareable location and insert URL] |
 | Public GitHub repository | [Insert verified public repository URL] |
