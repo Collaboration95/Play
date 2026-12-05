@@ -1,4 +1,7 @@
 import { SellerHarness } from './harness.js'
+import { loadLocalEnv } from './openai.js'
+
+loadLocalEnv()
 
 const studio = new SellerHarness()
 const { sessionId, draft, recommendedTemplate, assistantIntro, editablePrompt } = await studio.suggest({ productId: 'bottle-001', sellerGoal: 'Show shoppers the 750ml capacity.' })

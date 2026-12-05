@@ -1,4 +1,4 @@
-import { callOpenAI, HttpError } from './openai.js'
+import { callOpenAI, DEFAULT_DECISION_MODEL, HttpError } from './openai.js'
 import { templates, type Answer, type DecisionTrace, type ProductItem, type SellerDraft } from './types.js'
 
 const choices = (options: Record<string, string>) =>
@@ -43,7 +43,7 @@ export async function decide(product: ProductItem, sellerGoal: string, prompt: s
     difficulty: draft.gameConfig?.difficulty, durationSeconds: draft.gameConfig?.durationSeconds,
   }
   if (process.env.MOCK_OPENAI !== 'true') {
-    const response = await callOpenAI('decisions', { model: process.env.OPENAI_DECISION_MODEL || 'gpt-6-luna',
+    const response = await callOpenAI('decisions', { model: process.env.OPENAI_DECISION_MODEL || DEFAULT_DECISION_MODEL,
       input: JSON.stringify({ product, sellerGoal, previous, currentRequest: prompt }), questions })
     return interpretAnswers(response.answers)
   }

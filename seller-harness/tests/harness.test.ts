@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net'
 import { createHarnessServer } from '../src/server.js'
 import { SellerHarness } from '../src/harness.js'
 import { interpretAnswers } from '../src/decisionsClient.js'
+import { callOpenAI, HttpError } from '../src/openai.js'
 import { normalizeReward, validate } from '../src/validator.js'
 import { sampleProducts } from '../src/sampleProducts.js'
 import type { Answer, GameTemplate, Overrides } from '../src/types.js'
@@ -187,4 +188,32 @@ test('a theme refinement preserves the chosen preview mechanic, settings, prompt
   const changed = await h.refine({ sessionId, message: 'Make it easy and 15 seconds.' })
   assert.equal(changed.draft.gameConfig?.durationSeconds, 15)
   assert.equal(changed.draft.gameConfig.difficulty, 'easy')
+})
+
+test('callOpenAI surfaces concise API error details without leaking the key', async t => {
+  const oldKey = process.env.OPENAI_API_KEY
+  process.env.OPENAI_API_KEY = 'sk-secret-do-not-leak'
+  t.after(() => {
+    if (oldKey === undefined) delete process.env.OPENAI_API_KEY
+    else process.env.OPENAI_API_KEY = oldKey
+  })
+  t.mock.method(globalThis, 'fetch', async () =>
+    new Response(JSON.stringify({ error: { message: 'Model gpt-6.1-terra not enabled for key sk-secret-do-not-leak' } }), { status: 403 }))
+  await assert.rejects(
+    () => callOpenAI('responses', { model: 'gpt-6.1-terra' }),
+    (err: unknown) => err instanceof HttpError && err.status === 502 && /Model gpt-6\.1-terra not enabled/.test(err.message) && !err.message.includes('sk-secret-do-not-leak'),
+  )
+})
+
+test('health endpoint exposes runtime mode and configured model names', async t => {
+  const server = createHarnessServer().listen(0, '127.0.0.1')
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())))
+  await once(server, 'listening')
+  const url = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
+  const health = await (await fetch(url + '/health')).json()
+  assert.equal(health.ok, true)
+  assert.equal(health.mode, 'mock')
+  assert.equal(health.decisionModel, 'gpt-6-luna')
+  assert.equal(health.responseModel, 'gpt-6.1-terra')
+  assert.equal(typeof health.hasApiKey, 'boolean')
 })

@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage } from 'node:http'
 import { pathToFileURL } from 'node:url'
 import { SellerHarness } from './harness.js'
-import { HttpError } from './openai.js'
+import { DEFAULT_DECISION_MODEL, DEFAULT_RESPONSE_MODEL, HttpError, loadLocalEnv } from './openai.js'
 import { sampleProducts } from './sampleProducts.js'
 
 async function readBody(req: IncomingMessage) {
@@ -30,7 +30,15 @@ export function createHarnessServer(h = new SellerHarness()) {
       let data: unknown
       const path = req.url?.split('?')[0]
       switch (req.method + ' ' + path) {
-        case 'GET /health': data = { ok: true }; break
+        case 'GET /health':
+          data = {
+            ok: true,
+            mode: process.env.MOCK_OPENAI === 'true' ? 'mock' : 'live',
+            decisionModel: process.env.OPENAI_DECISION_MODEL || DEFAULT_DECISION_MODEL,
+            responseModel: process.env.OPENAI_RESPONSE_MODEL || DEFAULT_RESPONSE_MODEL,
+            hasApiKey: Boolean(process.env.OPENAI_API_KEY),
+          }
+          break
         case 'GET /api/products': data = sampleProducts; break
         case 'GET /api/feed': data = h.feed(); break
         case 'POST /api/seller/suggest': data = await h.suggest(await readBody(req)); break
@@ -47,6 +55,7 @@ export function createHarnessServer(h = new SellerHarness()) {
   })
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  loadLocalEnv()
   const port = Number(process.env.PORT || 3001)
   createHarnessServer().listen(port, () => console.log('Seller harness listening on port ' + port))
 }

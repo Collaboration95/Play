@@ -1,4 +1,4 @@
-import { callOpenAI, HttpError } from './openai.js'
+import { callOpenAI, DEFAULT_RESPONSE_MODEL, HttpError } from './openai.js'
 import { paramRules, preset, validParams } from './templates.js'
 import type { Creative, Difficulty, GameTemplate, ProductItem } from './types.js'
 
@@ -46,7 +46,7 @@ export async function createCreative(product: ProductItem, sellerGoal: string, p
     theme: object({ accentColor: string, mood: string }), templateParams: object(paramRules[template]),
     acceptanceChecks: { type: 'array', items: string },
     ...(question ? { clarifyingQuestion: string } : {}) })
-  const data = await callOpenAI('responses', { model: process.env.OPENAI_RESPONSE_MODEL || 'gpt-6.1-terra',
+  const data = await callOpenAI('responses', { model: process.env.OPENAI_RESPONSE_MODEL || DEFAULT_RESPONSE_MODEL,
     instructions: 'Design a one-finger game within the locked template, difficulty and duration. Use only supplied product facts. Omit commercial terms, price, rewards and links from creative copy. Write a 1–2 sentence editable prompt, a cue of at most six words, one rationale sentence, a six-digit hex accentColor, and 3–5 concrete engine acceptance checks. Apply the latest seller edit. Preserve the previous prompt and creative settings wherever compatible with that edit and the locked configuration.',
     input: JSON.stringify({ product, sellerGoal, prompt, template, difficulty, durationSeconds, previous, question }),
     text: { format: { type: 'json_schema', name: 'game_creative', strict: true, schema } } })
