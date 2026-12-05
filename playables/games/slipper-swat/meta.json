@@ -1,0 +1,10 @@
+{
+  "slug": "slipper-swat",
+  "productId": "slippers-blue",
+  "title": "Slipper Swat",
+  "howTo": "Flick the slipper at the cockroaches!",
+  "mechanic": "flick",
+  "target": 320,
+  "music": "silly",
+  "order": 5
+}

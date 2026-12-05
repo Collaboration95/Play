@@ -1,0 +1,14 @@
+{
+  "name": "Play",
+  "short_name": "Play",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3eee4",
+  "theme_color": "#141414",
+  "icons": [
+    { "src": "/img/icon-shop-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/img/icon-shop-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

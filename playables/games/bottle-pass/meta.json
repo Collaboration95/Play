@@ -1,0 +1,11 @@
+{
+  "slug": "bottle-pass",
+  "productId": "bottle-teal",
+  "title": "Bottle Pass",
+  "howTo": "Flick the right bottle to thirsty runners!",
+  "mechanic": "flick",
+  "target": 380,
+  "music": "bouncy",
+  "order": 50,
+  "hidden": true
+}

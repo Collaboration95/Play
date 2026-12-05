@@ -1,0 +1,10 @@
+{
+  "slug": "fan-cool",
+  "productId": "fan-mini",
+  "title": "Fan Cool",
+  "howTo": "Hold the fan on the sweatiest people!",
+  "mechanic": "hold",
+  "target": 360,
+  "music": "chill",
+  "order": 9
+}
