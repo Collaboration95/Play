@@ -6,6 +6,7 @@ import type { TemplateInfo, Voucher } from '../contracts/buyer'
 import type { ProductItem } from '../contracts/harness-types'
 import type { GamePlan, GenerationJob } from '../contracts/game-plan'
 import type { CardAnswer, ChatCard } from '../contracts/chat-cards'
+import type { ProductContext, SellerProfile } from '../contracts/seller-context'
 
 /** A card shown by a blocking ask_* tool. requestId = cardId. */
 export interface PendingAsk { requestId: string; sessionId: string; card: ChatCard; createdAt: number; answer?: CardAnswer; answeredAt?: number }
@@ -19,6 +20,7 @@ export interface StudioSession {
   transcript: { role: 'seller' | 'assistant'; text: string; at: number }[]
   engine: 'mock' | 'mcp' | 'harness'
   createdAt: number
+  shopId?: string                         // logged-in seller; default the demo shop
 }
 
 export interface PlayRecord {
@@ -50,6 +52,8 @@ export interface Store {
   plans: Map<string, GamePlan & { planId: string }>   // key: planId
   jobs: Map<string, GenerationJob>                    // key: jobId
   asks: Map<string, PendingAsk>                       // key: requestId (= cardId)
+  sellers: Map<string, SellerProfile>                 // key: shopId
+  productContext: Map<string, ProductContext>         // key: productId (enriched metadata)
 }
 
 const g = globalThis as unknown as { __pcStore?: Store }
@@ -58,7 +62,7 @@ function empty(): Store {
   return {
     products: new Map(), sessions: new Map(), packages: new Map(), templates: new Map(), plays: new Map(),
     budgets: new Map(), vouchers: new Map(), attempts: new Map(), engineSeen: { chat: 0, game: 0 },
-    plans: new Map(), jobs: new Map(), asks: new Map(),
+    plans: new Map(), jobs: new Map(), asks: new Map(), sellers: new Map(), productContext: new Map(),
   }
 }
 
