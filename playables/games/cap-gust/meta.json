@@ -1,0 +1,10 @@
+{
+  "slug": "cap-gust",
+  "productId": "cap-white",
+  "title": "Cap Gust",
+  "howTo": "Catch the caps before the wind takes them!",
+  "mechanic": "tap",
+  "target": 350,
+  "music": "bouncy",
+  "order": 7
+}

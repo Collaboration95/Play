@@ -1,0 +1,209 @@
+[
+ {
+  "id": "cap-white",
+  "title": "Classic Logo Cap, White",
+  "shop": "Kedai Aiman",
+  "price": 29.9,
+  "sold": "2.1k",
+  "color": "#f5f5f2",
+  "accent": "#e63946",
+  "logoText": "K",
+  "variants": [
+   {
+    "name": "White",
+    "color": "#f5f5f2"
+   },
+   {
+    "name": "Red",
+    "color": "#e63946"
+   },
+   {
+    "name": "Navy",
+    "color": "#22336b"
+   },
+   {
+    "name": "Black",
+    "color": "#222222"
+   }
+  ],
+  "photo": "/img/products/cap-white.jpg",
+  "blurb": "Cotton twill, adjustable strap, embroidered logo."
+ },
+ {
+  "id": "raincoat-yellow",
+  "title": "Rider Raincoat, Yellow",
+  "shop": "Kedai Aiman",
+  "price": 49,
+  "sold": "860",
+  "color": "#ffd23f",
+  "accent": "#1b1b2f",
+  "logoText": "",
+  "variants": [],
+  "photo": "/img/products/raincoat-yellow.jpg",
+  "blurb": "Fully waterproof, fits over a helmet."
+ },
+ {
+  "id": "sponge-green",
+  "title": "Scrub Sponge, 10 pack",
+  "shop": "Kedai Aiman",
+  "price": 8.9,
+  "sold": "12k",
+  "color": "#ffe14d",
+  "accent": "#2ec46d",
+  "logoText": "",
+  "variants": [],
+  "photo": "/img/products/sponge-green.jpg",
+  "blurb": "Yellow foam with a tough green scrub layer."
+ },
+ {
+  "id": "bottle-teal",
+  "title": "Insulated Bottle 750ml, Teal",
+  "shop": "Kedai Aiman",
+  "price": 39,
+  "sold": "3.4k",
+  "color": "#2ab7a9",
+  "accent": "#ffffff",
+  "logoText": "",
+  "variants": [
+   {
+    "name": "Teal",
+    "color": "#2ab7a9"
+   },
+   {
+    "name": "Coral",
+    "color": "#ff6f59"
+   },
+   {
+    "name": "Black",
+    "color": "#222222"
+   }
+  ],
+  "photo": "/img/products/bottle-teal.jpg",
+  "blurb": "Ice stays frozen for 24 hours."
+ },
+ {
+  "id": "socks-stripe",
+  "title": "Striped Ankle Socks, 5 pairs",
+  "shop": "Kedai Aiman",
+  "price": 19.9,
+  "sold": "5.5k",
+  "color": "#ff8fab",
+  "accent": "#3ec1d3",
+  "logoText": "",
+  "variants": [
+   {
+    "name": "Pink",
+    "color": "#ff8fab"
+   },
+   {
+    "name": "Blue",
+    "color": "#3ec1d3"
+   },
+   {
+    "name": "Yellow",
+    "color": "#ffd23f"
+   },
+   {
+    "name": "Green",
+    "color": "#7bd389"
+   },
+   {
+    "name": "Purple",
+    "color": "#a66cff"
+   }
+  ],
+  "photo": "/img/products/socks-stripe.jpg",
+  "blurb": "Five colours, one size, never lose a pair."
+ },
+ {
+  "id": "powerbank-black",
+  "title": "Power Bank 10000mAh",
+  "shop": "Kedai Aiman",
+  "price": 59,
+  "sold": "7.8k",
+  "color": "#2b2d42",
+  "accent": "#7bd389",
+  "logoText": "",
+  "variants": [],
+  "photo": "/img/products/powerbank-black.jpg",
+  "blurb": "Fast charge, fits in a pocket."
+ },
+ {
+  "id": "noodles-cup",
+  "title": "Spicy Cup Noodles, 6 cups",
+  "shop": "Kedai Aiman",
+  "price": 12.5,
+  "sold": "20k",
+  "color": "#ff4d4d",
+  "accent": "#ffd23f",
+  "logoText": "",
+  "variants": [],
+  "photo": "/img/products/noodles-cup.jpg",
+  "blurb": "Ready in 3 minutes."
+ },
+ {
+  "id": "umbrella-navy",
+  "title": "Auto Folding Umbrella, Navy",
+  "shop": "Kedai Aiman",
+  "price": 35,
+  "sold": "4.2k",
+  "color": "#22336b",
+  "accent": "#ffffff",
+  "logoText": "",
+  "variants": [],
+  "photo": "/img/products/umbrella-navy.jpg",
+  "blurb": "One-button open, windproof frame."
+ },
+ {
+  "id": "sunscreen-spf50",
+  "title": "Sunscreen SPF50, 50ml",
+  "shop": "Kedai Aiman",
+  "price": 24.9,
+  "sold": "9.1k",
+  "color": "#ffffff",
+  "accent": "#ff8c42",
+  "logoText": "50",
+  "variants": [],
+  "photo": "/img/products/sunscreen-spf50.jpg",
+  "blurb": "Light, non-greasy, all-day protection."
+ },
+ {
+  "id": "fan-mini",
+  "title": "Handheld Mini Fan, Mint",
+  "shop": "Kedai Aiman",
+  "price": 22,
+  "sold": "6.3k",
+  "color": "#98f5e1",
+  "accent": "#ffffff",
+  "logoText": "",
+  "variants": [],
+  "photo": "/img/products/fan-mini.jpg",
+  "blurb": "3 speeds, USB-C, beats the heat."
+ },
+ {
+  "id": "slippers-blue",
+  "title": "Comfy Slippers, Blue",
+  "shop": "Kedai Aiman",
+  "price": 15,
+  "sold": "11k",
+  "color": "#3ec1d3",
+  "accent": "#ffffff",
+  "logoText": "",
+  "variants": [],
+  "photo": "/img/products/slippers-blue.jpg",
+  "blurb": "Soft, anti-slip, waterproof."
+ },
+ {
+  "id": "lunchbox-bento",
+  "title": "Bento Lunch Box, 3 compartments",
+  "shop": "Kedai Aiman",
+  "price": 27,
+  "sold": "2.8k",
+  "color": "#7bd389",
+  "accent": "#ffffff",
+  "logoText": "",
+  "variants": [],
+  "photo": "/img/products/lunchbox-bento.jpg",
+  "blurb": "Leakproof, keeps rice and curry apart."
+ }
+]
