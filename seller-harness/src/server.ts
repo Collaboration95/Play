@@ -1,8 +1,18 @@
+import { readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage } from 'node:http'
-import { pathToFileURL } from 'node:url'
+import { dirname, join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { SellerHarness } from './harness.js'
 import { DEFAULT_DECISION_MODEL, DEFAULT_RESPONSE_MODEL, HttpError, loadLocalEnv } from './openai.js'
 import { sampleProducts } from './sampleProducts.js'
+
+const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public')
+const STUDIO_ASSETS: Record<string, { file: string; type: string }> = {
+  'GET /': { file: 'index.html', type: 'text/html; charset=utf-8' },
+  'GET /studio': { file: 'index.html', type: 'text/html; charset=utf-8' },
+  'GET /studio.css': { file: 'studio.css', type: 'text/css; charset=utf-8' },
+  'GET /studio.js': { file: 'studio.js', type: 'text/javascript; charset=utf-8' },
+}
 
 async function readBody(req: IncomingMessage) {
   const chunks: Buffer[] = []
@@ -29,7 +39,14 @@ export function createHarnessServer(h = new SellerHarness()) {
       if (req.method === 'OPTIONS') { res.writeHead(204).end(); return }
       let data: unknown
       const path = req.url?.split('?')[0]
-      switch (req.method + ' ' + path) {
+      const route = req.method + ' ' + path
+      const asset = STUDIO_ASSETS[route]
+      if (asset) {
+        res.setHeader('Content-Type', asset.type)
+        res.end(readFileSync(join(PUBLIC_DIR, asset.file), 'utf8'))
+        return
+      }
+      switch (route) {
         case 'GET /health':
           data = {
             ok: true,

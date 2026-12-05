@@ -217,3 +217,21 @@ test('health endpoint exposes runtime mode and configured model names', async t 
   assert.equal(health.responseModel, 'gpt-6.1-terra')
   assert.equal(typeof health.hasApiKey, 'boolean')
 })
+
+test('studio testing UI routes serve HTML, CSS, and JS assets', async t => {
+  const server = createHarnessServer().listen(0, '127.0.0.1')
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())))
+  await once(server, 'listening')
+  const url = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
+  for (const [path, mime, marker] of [
+    ['/', 'text/html', 'Seller Game Studio'],
+    ['/studio', 'text/html', 'Seller Game Studio'],
+    ['/studio.css', 'text/css', '.phone-shell'],
+    ['/studio.js', 'text/javascript', '/api/seller/suggest'],
+  ] as const) {
+    const res = await fetch(url + path)
+    assert.equal(res.status, 200, path)
+    assert.match(res.headers.get('content-type') ?? '', new RegExp(mime))
+    assert.match(await res.text(), new RegExp(marker))
+  }
+})
