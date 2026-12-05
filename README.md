@@ -131,6 +131,9 @@ The game engine handles reusable mechanics and real-time gameplay; AI selects an
 
 
 ### Shopper journey
+
+![Shopee Playable Commerce buyer journey from discovery to purchase](assets/shopee-buyer-journey.webp)
+
 1. Open playable feed; the first game is immediately visible and playable.
 2. Tap, drag, swipe or hold to play; swipe vertically to skip or move between games.
 3. Complete the round and see a score, result or achievement.
