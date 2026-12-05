@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Smoke test for the harness bridge: run the seller harness (MOCK_OPENAI=true PORT=3001 npm start) and the app with
 // CHAT_ENGINE=harness, then: node scripts/smoke-harness.mjs http://localhost:3000
+// Works with harnesses that have POST /api/seller/discover (discovery mcq cards first) and with older ones (5006c19,
+// suggest-first: survey card first).
 const BASE = (process.argv[2] ?? 'http://localhost:3000').replace(/\/$/, '')
 const results = []
 let cookie = ''
@@ -33,7 +35,8 @@ async function chat(sessionId, action) {
   const cards = chunks.filter((c) => c.type === 'data-card').map((c) => c.data)
   return {
     chunks, text, cards,
-    card: (kind) => [...cards].reverse().find((c) => c.kind === kind),
+    card: (kind) => [...cards].reverse().find((c) => c.kind === kind && c.required !== false),
+    quick: () => [...cards].reverse().find((c) => c.kind === 'mcq' && c.required === false && c.title === 'Quick replies'),
     data: (name) => chunks.filter((c) => c.type === `data-${name}`).map((c) => c.data),
     finished: chunks.some((c) => c.type === 'finish'),
   }
@@ -60,13 +63,37 @@ async function main() {
   const sessionId = `smoke_${Date.now()}`
   const productId = products[0].productId
   let t = await chat(sessionId, { type: 'start', productId, sellerGoal: 'sell more' })
-  const survey = t.card('survey')
-  check('chat start -> survey (harness clarifyingQuestion)', t.finished && survey && !/not reachable/.test(t.text), t.text.slice(0, 80))
+  const discovery = t.card('mcq')
+  const flavour = discovery ? 'discover' : 'suggest-first'
+  console.log(`      harness flavour: ${flavour}`)
+  if (discovery) {
+    check('chat start -> greeting + discovery mcq', t.finished && t.text.length > 0 && discovery.options?.length >= 2 && discovery.allowOther,
+      `${t.text.slice(0, 60)} | ${discovery.title}`)
+  } else {
+    check('chat start -> survey (harness clarifyingQuestion)', t.finished && t.card('survey') && !/not reachable/.test(t.text), t.text.slice(0, 80))
+  }
 
-  t = await chat(sessionId, { type: 'card', answer: { cardId: survey.cardId, kind: 'survey', values: [survey.options[0].value] } })
+  // Answer discovery questions (first one by option, later ones via "Other") and any survey until the template picker.
+  let mcqs = 0
+  for (let i = 0; i < 6 && !t.card('template_picker'); i++) {
+    const q = t.card('mcq')
+    const sv = t.card('survey')
+    if (q) {
+      const answer = mcqs === 0 ? { values: [q.options[0].value] } : { values: [], other: 'Quick and playful' }
+      t = await chat(sessionId, { type: 'card', answer: { cardId: q.cardId, kind: 'mcq', ...answer } })
+      mcqs++
+    } else if (sv) {
+      t = await chat(sessionId, { type: 'card', answer: { cardId: sv.cardId, kind: 'survey', values: [sv.options[0].value] } })
+    } else break
+  }
   const picker = t.card('template_picker')
   const rec = picker?.options.find((o) => o.recommended)
-  check('survey -> template_picker', picker && rec, rec?.value)
+  check(discovery ? `discovery (${mcqs} mcq) -> template_picker` : 'survey -> template_picker', picker && rec, rec?.value)
+  if (discovery) {
+    check('suggest uses harness assistantReply (not scripted intro)', t.text && !/^Here is a game idea for you:/.test(t.text), t.text.slice(0, 70))
+    const quick = t.quick()
+    check('Quick replies card (non-blocking mcq)', quick?.options?.length > 0, quick?.options.map((o) => o.label).join(' / '))
+  }
 
   t = await chat(sessionId, { type: 'card', answer: { cardId: picker.cardId, kind: 'template_picker', value: rec.value } })
   const custom = t.card('customise')
@@ -74,6 +101,12 @@ async function main() {
 
   t = await chat(sessionId, { type: 'text', text: 'make it harder' })
   check('free text -> refine + re-emit card + draft', t.card('customise') && t.data('draft').length, t.text.slice(0, 70))
+
+  const quick = t.quick()
+  if (quick) {
+    t = await chat(sessionId, { type: 'card', answer: { cardId: quick.cardId, kind: 'mcq', values: [quick.options[0].value] } })
+    check('tap Quick reply -> refine + customise', t.card('customise') && t.data('draft').length, `${quick.options[0].value} -> ${t.text.slice(0, 50)}`)
+  } else if (discovery) check('Quick replies after refine', false)
 
   t = await chat(sessionId, {
     type: 'card',
