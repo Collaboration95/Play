@@ -58,7 +58,7 @@ export default function SellerCentrePage() {
             <AvatarFallback className="bg-sky-600 font-bold text-white">HH</AvatarFallback>
           </Avatar>
           <div>
-            <p className="font-semibold">HydroHaus Official</p>
+            <p className="font-semibold">Mei&apos;s Bottle Co.</p>
             <p className="text-xs text-slate-300">Preferred seller · Kuala Lumpur</p>
           </div>
         </div>
