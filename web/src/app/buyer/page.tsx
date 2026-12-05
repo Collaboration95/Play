@@ -129,7 +129,7 @@ function Slide({
       {/* Game area */}
       <div className="flex flex-1 flex-col items-center justify-center px-6 pt-16">
         <Badge className="mb-4 bg-black/25 text-white backdrop-blur">
-          {tpl.emoji} {tpl.name} · {campaign.gameConfig.durationSeconds}s
+          {tpl.name} · {campaign.gameConfig.durationSeconds}s
         </Badge>
         {campaign.gameTemplate === "perfect-fill" ? (
           // Remount on activation so a scrolled-away game resets.

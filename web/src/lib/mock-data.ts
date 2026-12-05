@@ -21,7 +21,7 @@ export type GameTemplate = {
   name: string
   mechanic: string
   bestFor: string
-  emoji: string
+  blurb: string
 }
 
 export type Campaign = {
@@ -40,7 +40,7 @@ export const products: Product[] = [
     productId: "bottle-001",
     productName: "750ml Water Bottle",
     emoji: "💧",
-    gradient: "from-sky-400 to-cyan-600",
+    gradient: "from-sky-300 to-sky-500",
     productFeatures: ["750ml", "Leakproof", "BPA-free"],
     price: 30,
     currency: "MYR",
@@ -51,7 +51,7 @@ export const products: Product[] = [
     productId: "cap-001",
     productName: "Classic Baseball Cap",
     emoji: "🧢",
-    gradient: "from-amber-400 to-orange-600",
+    gradient: "from-amber-200 to-orange-400",
     productFeatures: ["Adjustable", "Cotton twill", "5 colours"],
     price: 25,
     currency: "MYR",
@@ -62,7 +62,7 @@ export const products: Product[] = [
     productId: "case-001",
     productName: "Shockproof Phone Case",
     emoji: "📱",
-    gradient: "from-violet-500 to-fuchsia-600",
+    gradient: "from-violet-300 to-fuchsia-400",
     productFeatures: ["Drop-tested 2m", "MagSafe ready", "Slim"],
     price: 39,
     currency: "MYR",
@@ -77,21 +77,21 @@ export const templates: GameTemplate[] = [
     name: "Perfect Fill",
     mechanic: "Tap to stop the water at the target line",
     bestFor: "Capacity, size, volume",
-    emoji: "🫗",
+    blurb: "A simple timing challenge to showcase capacity.",
   },
   {
     id: "cap-toss",
     name: "Cap Toss",
     mechanic: "Tap to throw onto a matching moving character",
     bestFor: "Colours, styles, variants",
-    emoji: "🎯",
+    blurb: "A quick aiming game that shows off every colourway.",
   },
   {
     id: "case-match",
     name: "Case Match",
     mechanic: "Pick the compatible case before the phone drops",
     bestFor: "Compatibility, fit, protection",
-    emoji: "🧩",
+    blurb: "A reflex game that proves the fit and protection.",
   },
 ]
 
