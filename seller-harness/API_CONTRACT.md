@@ -70,6 +70,18 @@ Send an empty request body.
 
 </details>
 
+### Optional `sellerProfile`
+
+`POST /api/seller/discover` and `POST /api/seller/suggest` accept an optional `sellerProfile` (`SellerProfile` in `src/types.ts`, mirroring the app's `seller-context.ts`). Every field is optional. Unknown or mistyped fields are dropped and a non-object profile is ignored; neither causes a 400. The profile is kept on the session for later `refine` and `generate` calls. A later `suggest` on the same session without a profile keeps the stored one.
+
+```json
+{"product":{"productId":"bottle-001","...":"..."},"sellerGoal":"Push the 750ml bottle","sellerProfile":{"shopId":"shop-demo","shopName":"HydroMei Official Store","ownerName":"Mei","audience":"students and office workers","pastCampaigns":[],"voucherNorms":{"typicalValue":5,"maxValue":15,"typicalQuantity":100,"monthlyBudget":1500,"currency":"MYR"}}}
+```
+
+- `ownerName` (else `shopName`) personalises the discover `greeting` (`Hi <ownerName>!`); `assistantIntro` becomes `Here is a game idea for <shopName>:` (defaults: no prefix, `Here is a game idea for you:`). Live mode also passes `shopName`, `audience` and `pastCampaigns` to the OpenAI prompts as tone and audience context.
+- `voucherNorms` sets the default draft reward on a new suggestion: a voucher of `min(typicalValue, maxValue)` with `quantity: typicalQuantity` and `minScoreToWin: 80`. Without usable norms, or when `voucherNorms.currency` differs from the product currency, the default stays `{"type":"none"}`. Seller-sent `reward` overrides are not capped by the norms.
+- Product facts still come only from `product` / `productId`; the profile is never used as product data.
+
 ## 2. Create with AI
 
 Submit `SuggestRequest` on Continue. Both AI actions return `StudioSuggestion`. Render the bubble from `assistantIntro` and `editablePrompt` and bind the card to `recommendedTemplate`. When the card is null, render `clarifyingQuestion`. If `requiresManualTemplatePick` is true, ask the seller to choose a supported template. Pass the choice as `overrides.gameTemplate`. A blocked policy decision requires a revised prompt.

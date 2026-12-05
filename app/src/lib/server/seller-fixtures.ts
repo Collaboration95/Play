@@ -27,7 +27,8 @@ export const SELLERS: SellerProfile[] = [
     // Matches seller-context DEFAULT_SELLER (same norms), with campaigns on its own products.
     // Products: bottle-001 (RM30, hero) and tumbler-001 (RM45.90). RM5 typical = 11-17% of price.
     shopId: DEMO_SHOP_ID,
-    shopName: "Mei's shop",
+    shopName: "HydroMei Official Store",
+    ownerName: 'Mei',
     tier: 'Preferred',
     mainCategory: 'Drinkware',
     region: 'MY',
@@ -35,7 +36,7 @@ export const SELLERS: SellerProfile[] = [
     followers: 12_400,
     rating: 4.8,
     pastCampaigns: [
-      { name: '9.9 RM5 off 750ml Insulated Water Bottle', kind: 'voucher', startedAt: '2026-09-09', voucherValue: 5, redemptions: 312, conversionLiftPct: 14 },
+      { name: '9.9 RM5 off 750ml Water Bottle (BPA Free)', kind: 'voucher', startedAt: '2026-09-09', voucherValue: 5, redemptions: 312, conversionLiftPct: 14 },
       { name: 'Weekend flash sale: 600ml Coffee Tumbler', kind: 'flash_sale', startedAt: '2026-10-18', ctrLiftPct: 9, conversionLiftPct: 6 },
       { name: 'Bottle + tumbler bundle', kind: 'bundle', startedAt: '2026-11-11', conversionLiftPct: 8 },
     ],

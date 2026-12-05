@@ -8,7 +8,7 @@ Two ways to plug in today:
 
 | `CHAT_ENGINE` | Who drives the seller chat | Status |
 | --- | --- | --- |
-| unset / `harness` (default) | In-process bridge (`src/lib/server/engines/harness-bridge.ts`) calling your HTTP harness at `HARNESS_URL` (`/api/seller/discover`, `suggest`, `refine`, `generate`, `publish`) | Works now, used for the demo |
+| unset / `harness` (default) | In-process bridge (`src/lib/server/engines/harness-bridge.ts`) calling your HTTP harness at `HARNESS_URL` (`/api/seller/discover`, `suggest`, `refine`) for the conversation; plans, builds and publish go through the app plan loop | Works now, used for the demo |
 | `mcp` | Your engine as an MCP client of `/api/mcp/chat`, using the flow below | **Recommended target** for new work |
 | `mock` | Built-in scripted engine (`engines/mock-chat.ts`), explicit opt-in only (used by `smoke-api`) | Test only |
 
@@ -71,7 +71,7 @@ Concurrency: an `ask_*` call blocks that session for up to 25 s. Run one worker 
 
 ## 3. Worked example (MCP transcript)
 
-Product `bottle-001` ("750ml Water Bottle", RM30), demo seller "Mei's shop" Results are abbreviated (`...`).
+Product `bottle-001` ("750ml Water Bottle", RM30), demo seller "HydroMei Official Store" Results are abbreviated (`...`).
 Ids are illustrative.
 
 **Start**
@@ -83,7 +83,7 @@ Ids are illustrative.
       "context": { "sessionId": "7c1e...",
         "product": { "productId": "bottle-001", "title": "750ml Water Bottle", "price": 30, "currency": "MYR",
                      "features": ["750ml", "Leakproof", "BPA-free"], "stock": 240, ... },
-        "seller": { "shopId": "shop-demo", "shopName": "Mei's shop", "tier": "Preferred",
+        "seller": { "shopId": "shop-demo", "shopName": "HydroMei Official Store", "tier": "Preferred",
                     "voucherNorms": { "typicalValue": 5, "maxValue": 15, "typicalQuantity": 100,
                                       "monthlyBudget": 1500, "currency": "MYR" }, ... },
         "sellerGoal": "Push the 750ml bottle", "priorAnswers": [] } }],
@@ -231,13 +231,21 @@ With the built-in mock game engine you can reproduce this round trip by adding `
 
 ## 4. Harness status (Raqmi)
 
-- Branch `feat/seller-studio-integration-rebased` (on current main). Run it with
-  `cd seller-harness && npm i && MOCK_OPENAI=true PORT=3001 npm start` (drop `MOCK_OPENAI` for live OpenAI).
-- `/api/seller/discover` powers the first questions; the bridge renders them as mcq cards.
-- The bridge sends the server-side `product` and `sellerProfile` on `discover` / `suggest`. **Ask:** accept
-  `sellerProfile` in the harness request types.
-- Harness `POST /api/feed/:id/complete` returns 410. Vouchers are issued only by the app's `POST /api/complete`.
-- The harness's own studio UI is superseded by `/app` (being ported). Point new work at `/app` and the chat MCP.
+- `CHAT_ENGINE=harness` (default) runs the same plan loop as an MCP engine, in-process
+  (`src/lib/server/engines/harness-bridge.ts`): greeting from harness `/discover` -> intent mcq -> the harness's
+  discovery questions as one questionnaire card -> harness `/suggest` (template recommendation, target, cue, highlight)
+  -> survey only if the harness asks a clarifying question -> template picker -> requirements form (voucher value and
+  quantity bounded by `seller.voucherNorms`) -> `draftPlan` -> plan card -> `submitPlan` -> GenerationJob for the game
+  layer -> `game_ready` preview + publish decision -> `publishGame({ jobId })`. `plan_issues` re-opens a fix form and
+  resubmits with `replacesJobId`; `generation_failed` re-opens the requirements form. Free text goes to harness
+  `/refine`.
+- The bridge reads product and seller profile with `getSellerContext` (the `get_seller_context` tool) and sends both on
+  `discover` / `suggest`. The harness uses `sellerProfile` for the greeting (`ownerName`), copy tone and its default
+  voucher (see `seller-harness/API_CONTRACT.md`).
+- The bridge never calls harness `/generate`, `/publish` or `/api/feed/:id/complete`: builds go through the game layer
+  and vouchers are issued only by the app's `POST /api/complete`.
+- Run it with `cd seller-harness && npm i && PORT=3001 npm start` (needs `OPENAI_API_KEY` in `seller-harness/.env`), or
+  add `MOCK_OPENAI=true` for scripted harness output without a key.
 
 ## 5. Test
 

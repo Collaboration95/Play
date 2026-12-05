@@ -47,7 +47,7 @@ export const DEMO_BUYER_NAME = "Aina"
 
 /** Seller shops. Every product below belongs to exactly one (Product.shopId); profiles are seeded server-side. */
 export const shops = [
-  { shopId: "shop-demo", shopName: "Mei's shop", tier: "Preferred" },
+  { shopId: "shop-demo", shopName: "HydroMei Official Store", tier: "Preferred" },
   { shopId: "shop-mall", shopName: "UrbanNest Official Store", tier: "Mall" },
 ] as const
 export type ShopId = (typeof shops)[number]["shopId"]
@@ -55,14 +55,14 @@ export type ShopId = (typeof shops)[number]["shopId"]
 export const products: Product[] = [
   {
     productId: "bottle-001",
-    productName: "750ml Insulated Water Bottle",
+    productName: "750ml Water Bottle (BPA Free)",
     emoji: "💧",
     gradient: "from-sky-300 to-sky-500",
     productFeatures: ["750ml", "Leakproof", "BPA-free", "Cold 24h / hot 12h"],
     price: 30,
     originalPrice: 49.9,
     currency: "MYR",
-    seller: "Mei's shop",
+    seller: "HydroMei Official Store",
     stock: 240,
     images: img("bottle-001"),
     category: "Drinkware",
@@ -107,7 +107,7 @@ export const products: Product[] = [
     price: 45.9,
     originalPrice: 65.9,
     currency: "MYR",
-    seller: "Mei's shop",
+    seller: "HydroMei Official Store",
     stock: 160,
     images: img("tumbler-001"),
     category: "Drinkware",

@@ -41,6 +41,7 @@ export interface SellerCampaign {
 export interface SellerProfile {
   shopId: string
   shopName: string
+  ownerName?: string                      // seller's first name, for greetings (e.g. 'Mei')
   tier: 'Mall' | 'Preferred' | 'Standard'
   mainCategory: string
   region: string                          // e.g. 'MY'

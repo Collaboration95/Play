@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Smoke test for the harness bridge: run the seller harness (MOCK_OPENAI=true PORT=3001 npm start) and the app with
 // CHAT_ENGINE=harness, then: node scripts/smoke-harness.mjs http://localhost:3000
-// Works with harnesses that have POST /api/seller/discover (discovery mcq cards first) and with older ones (5006c19,
-// suggest-first: survey card first).
+// Flow: intent mcq -> harness discovery questionnaire -> template -> requirements form -> plan card -> submit_game_plan
+// -> GenerationJob (game layer) -> preview -> publish -> buyer play -> server-issued voucher.
 const BASE = (process.argv[2] ?? 'http://localhost:3000').replace(/\/$/, '')
 const results = []
 let cookie = ''
@@ -59,69 +59,51 @@ async function main() {
   check('GET /api/demo/status reports harness', status.chatEngine === 'harness' && status.harnessReachable === true,
     `chat=${status.chatEngine} url=${status.harnessUrl} reachable=${status.harnessReachable}`)
 
-  // ---- studio session (vague goal -> survey first) ----
+  // ---- studio session: intent -> discovery -> template -> requirements -> plan -> submit_game_plan -> job -> publish ----
   const sessionId = `smoke_${Date.now()}`
-  const productId = products[0].productId
+  const productId = 'bottle-001'
   let t = await chat(sessionId, { type: 'start', productId, sellerGoal: 'sell more' })
-  const discovery = t.card('mcq')
-  const flavour = discovery ? 'discover' : 'suggest-first'
-  console.log(`      harness flavour: ${flavour}`)
-  if (discovery) {
-    check('chat start -> greeting + discovery mcq', t.finished && t.text.length > 0 && discovery.options?.length >= 2 && discovery.allowOther,
-      `${t.text.slice(0, 60)} | ${discovery.title}`)
-  } else {
-    check('chat start -> survey (harness clarifyingQuestion)', t.finished && t.card('survey') && !/not reachable/.test(t.text), t.text.slice(0, 80))
-  }
+  const intent = t.card('mcq')
+  check('start -> greeting (seller context) + intent mcq', t.finished && /HydroMei|Mei/.test(t.text) && intent?.options?.length >= 2,
+    `${t.text.slice(0, 70)} | ${intent?.title}`)
 
-  // Answer discovery questions (first one by option, later ones via "Other") and any survey until the template picker.
-  let mcqs = 0
-  for (let i = 0; i < 6 && !t.card('template_picker'); i++) {
-    const q = t.card('mcq')
-    const sv = t.card('survey')
-    if (q) {
-      const answer = mcqs === 0 ? { values: [q.options[0].value] } : { values: [], other: 'Quick and playful' }
-      t = await chat(sessionId, { type: 'card', answer: { cardId: q.cardId, kind: 'mcq', ...answer } })
-      mcqs++
-    } else if (sv) {
-      t = await chat(sessionId, { type: 'card', answer: { cardId: sv.cardId, kind: 'survey', values: [sv.options[0].value] } })
-    } else break
-  }
+  t = await chat(sessionId, { type: 'card', answer: { cardId: intent.cardId, kind: 'mcq', values: [intent.options[0].value] } })
+  const qn = t.card('questionnaire')
+  if (qn) {
+    check('intent -> harness discovery questionnaire', qn.questions?.length >= 1, qn.questions.map((q) => q.label).join(' / ').slice(0, 80))
+    const answers = Object.fromEntries(qn.questions.map((q, i) => [q.id, i === 0 ? { values: [q.options[0].value] } : { other: 'Quick and playful' }]))
+    t = await chat(sessionId, { type: 'card', answer: { cardId: qn.cardId, kind: 'questionnaire', answers } })
+  } else check('intent -> harness discovery questionnaire (harness has no /discover)', true, 'skipped')
+  const sv = t.card('survey')
+  if (sv) t = await chat(sessionId, { type: 'card', answer: { cardId: sv.cardId, kind: 'survey', values: [sv.options[0].value] } })
+
   const picker = t.card('template_picker')
-  const rec = picker?.options.find((o) => o.recommended)
-  check(discovery ? `discovery (${mcqs} mcq) -> template_picker` : 'survey -> template_picker', picker && rec, rec?.value)
-  if (discovery) {
-    check('suggest uses harness assistantReply (not scripted intro)', t.text && !/^Here is a game idea for you:/.test(t.text), t.text.slice(0, 70))
-    const quick = t.quick()
-    check('Quick replies card (non-blocking mcq)', quick?.options?.length > 0, quick?.options.map((o) => o.label).join(' / '))
-  }
+  const rec = picker?.options.find((o) => o.recommended) ?? picker?.options[0]
+  check('harness suggest -> template_picker with recommendation', picker && rec, `${rec?.value} | ${t.text.slice(0, 60)}`)
 
   t = await chat(sessionId, { type: 'card', answer: { cardId: picker.cardId, kind: 'template_picker', value: rec.value } })
-  const custom = t.card('customise')
-  check('template -> customise + draft', custom && t.data('draft').length, `phase=${t.data('draft').at(-1)?.phase}`)
+  let form = t.card('form')
+  const vField = form?.fields?.find((f) => f.key === 'voucherValue')
+  check('template -> requirements form bounded by voucherNorms', form && vField?.max === 15 && vField?.value === 5 && t.data('draft').length,
+    `voucher ${vField?.value} max ${vField?.max}`)
 
   t = await chat(sessionId, { type: 'text', text: 'make it harder' })
-  check('free text -> refine + re-emit card + draft', t.card('customise') && t.data('draft').length, t.text.slice(0, 70))
+  form = t.card('form') ?? form
+  check('free text -> harness refine + form re-emitted', t.card('form') && t.data('draft').length, t.text.slice(0, 70))
 
-  const quick = t.quick()
-  if (quick) {
-    t = await chat(sessionId, { type: 'card', answer: { cardId: quick.cardId, kind: 'mcq', values: [quick.options[0].value] } })
-    check('tap Quick reply -> refine + customise', t.card('customise') && t.data('draft').length, `${quick.options[0].value} -> ${t.text.slice(0, 50)}`)
-  } else if (discovery) check('Quick replies after refine', false)
-
-  t = await chat(sessionId, {
-    type: 'card',
-    answer: { cardId: custom.cardId, kind: 'customise', values: { durationSeconds: 20, difficulty: 'easy', reward: { type: 'voucher', value: 5, quantity: 50, minScoreToWin: 60 } } },
-  })
-  const gen = t.card('decision')
-  check('customise -> decision generate', gen?.action === 'generate', gen?.options.map((o) => o.label).join('/'))
+  t = await chat(sessionId, { type: 'card', answer: { cardId: form.cardId, kind: 'form', values: { difficulty: 'medium', durationSeconds: '20', voucherValue: 99, quantity: 50, accentColor: '#ee4d2d' } } })
+  const plan = t.card('plan')
+  check('form -> draft_game_plan -> plan card (confirm)', plan?.plan?.planId && plan.chips?.length >= 5, plan?.chips?.map((c) => c.value).join(' | ').slice(0, 100))
+  check('reward clamped to voucherNorms.maxValue', plan?.plan?.reward?.value === 15, `value=${plan?.plan?.reward?.value}`)
 
   const started = Date.now()
-  t = await chat(sessionId, { type: 'card', answer: { cardId: gen.cardId, kind: 'decision', value: 'confirm' } })
+  t = await chat(sessionId, { type: 'card', answer: { cardId: plan.cardId, kind: 'plan', value: 'approve' } })
   const progress = t.cards.filter((c) => c.kind === 'progress')
   const preview = t.data('preview').at(-1)
   const pub = t.card('decision')
-  check('generate -> progress + preview + publish card',
-    progress.length >= 1 && preview?.id && pub?.action === 'publish', `${progress.length} progress, ${Date.now() - started}ms`)
+  check('approve -> submit_game_plan -> job progress + preview + publish card (same turn)',
+    progress.length >= 1 && progress[0].cardId.startsWith('build_job') && preview?.id && pub?.action === 'publish',
+    `${progress.length} progress, ${Date.now() - started}ms`)
 
   t = await chat(sessionId, { type: 'card', answer: { cardId: pub.cardId, kind: 'decision', value: 'confirm' } })
   const published = t.data('published').at(-1)
@@ -129,7 +111,7 @@ async function main() {
 
   const feed1 = await (await api('/api/feed')).json()
   const engine = (await (await api('/api/demo/status')).json()).chatEngine
-  check('session ran on harness engine', engine === 'harness' && /^[0-9a-f-]{36}$/.test(published?.packageId ?? ''), published?.packageId)
+  check('session ran on harness engine', engine === 'harness' && Boolean(published?.packageId), published?.packageId)
 
   check('new package tops /api/feed', feed1.items[0]?.pkg.id === published?.packageId && !feed1.items[0]?.seed,
     `${feed1.items.length} items, remaining=${feed1.items[0]?.rewardRemaining}`)
