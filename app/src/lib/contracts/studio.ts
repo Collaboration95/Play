@@ -1,6 +1,7 @@
 // Seller studio wire types shared by the browser, the /api/seller/chat route, the chat MCP and engines.
 import type { CardAnswer, ChatCard, ChatResponse } from './chat-cards'
 import type { GamePackage, SellerDraft } from './harness-types'
+import type { EngineEvent } from './game-plan'
 
 export type StudioPhase = ChatResponse['phase']
 
@@ -9,8 +10,13 @@ export type SellerAction =
   | { type: 'start'; productId: string; sellerGoal: string }
   | { type: 'text'; text: string }
   | { type: 'card'; answer: CardAnswer }
+  | { type: 'engine'; event: EngineEvent }   // from the game layer (plan issues, build progress, game ready); never from the browser
 
-export interface QueuedSellerAction { sessionId: string; seq: number; at: number; action: SellerAction }
+export interface QueuedSellerAction {
+  sessionId: string; seq: number; at: number; action: SellerAction
+  /** Set when a blocking ask_* tool (requestId = cardId) is waiting for this answer. wait_for_seller_action skips these by default. */
+  awaitedBy?: string
+}
 
 /** Engine -> seller UI. Each becomes one part on the AI SDK UI message stream. */
 export type StudioEvent =

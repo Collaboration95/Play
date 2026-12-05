@@ -1,47 +1,57 @@
 // POST /api/seller/chat: pushes the seller action onto the bus and streams the engine's StudioEvents
 // back as one AI SDK UI message (text parts + data-card/draft/preview/published parts).
 import { createUIMessageStream, createUIMessageStreamResponse, type UIMessage } from 'ai'
-import { engineConnected, store } from '@/lib/server'
+import { store } from '@/lib/server'
 import { pushAction, subscribe } from '@/lib/server/bus'
 import { ensureMockChatEngine } from '@/lib/server/engines/mock-chat'
 import { ensureHarnessBridge } from '@/lib/server/engines/harness-bridge'
-import { postMessage } from '@/lib/server/tools/chat'
-import { selectChatEngine } from '@/lib/server/engines/select'
+import { ensureMockGameEngine } from '@/lib/server/engines/mock-game'
+import { chatEngineError, selectChatEngine } from '@/lib/server/engines/select'
 import type { StudioChatBody, StudioDataParts, StudioEvent } from '@/lib/contracts/studio'
 
 type StudioUIMessage = UIMessage<never, StudioDataParts>
 
 const TURN_TIMEOUT_MS = 60_000
 
+/** The session's chat engine is unavailable. No mock fallback: the seller retries once the engine is up. */
+const engineUnavailable = (error: string) =>
+  Response.json({ error, code: 'chat_engine_unreachable', retryable: true }, { status: 503 })
+
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as Partial<StudioChatBody> & { messages?: unknown[] }
-  const { sessionId, action } = body
+  const { sessionId } = body
+  // Rebuild start actions from their known fields: extra seller-sent fields (e.g. a fake `product`) never reach the engine.
+  const action = body.action?.type === 'start'
+    ? { type: 'start' as const, productId: body.action.productId, sellerGoal: body.action.sellerGoal }
+    : body.action
   if (!sessionId || !action) return Response.json({ error: 'sessionId and action are required' }, { status: 400 })
+  if (action.type === 'engine') return Response.json({ error: 'engine actions come from the game layer, not the browser' }, { status: 400 })
 
   const st = store()
   let s = st.sessions.get(sessionId)
-  let note: string | undefined
   if (!s) {
     if (action.type !== 'start') return Response.json({ error: `Unknown sessionId ${sessionId}; send a start action first` }, { status: 404 })
     if (!st.products.has(action.productId)) return Response.json({ error: `Unknown productId ${action.productId}` }, { status: 404 })
     const picked = await selectChatEngine()
-    note = picked.note
+    if (picked.engine === null) return engineUnavailable(picked.error)
     s = {
       sessionId, productId: action.productId, sellerGoal: action.sellerGoal, draft: null, phase: 'understand',
       transcript: [], engine: picked.engine, createdAt: Date.now(),
     }
     st.sessions.set(sessionId, s)
-  } else if (s.engine === 'mcp' && !engineConnected('chat')) {
-    s.engine = 'mock' // external engine went away: keep the demo moving
+  } else {
+    const error = await chatEngineError(s.engine)
+    if (error) return engineUnavailable(error)
   }
 
   const said = action.type === 'start' ? action.sellerGoal
     : action.type === 'text' ? action.text
-    : `[${action.answer.kind}] ${JSON.stringify('value' in action.answer ? action.answer.value : action.answer.values)}`
+    : `[${action.answer.kind}] ${JSON.stringify(action.answer)}`
   s.transcript.push({ role: 'seller', text: said, at: Date.now() })
 
   ensureMockChatEngine()
   ensureHarnessBridge()
+  ensureMockGameEngine()
 
   const stream = createUIMessageStream<StudioUIMessage>({
     execute: ({ writer }) => new Promise<void>((resolve) => {
@@ -82,7 +92,6 @@ export async function POST(req: Request) {
       unsubscribe = subscribe(sessionId, onEvent)
       timer = setTimeout(() => close("Still working, I'll continue on your next message."), TURN_TIMEOUT_MS)
       req.signal.addEventListener('abort', onAbort)
-      if (note && !closed) postMessage({ sessionId, text: note })
       if (!closed) pushAction(sessionId, action)
     }),
   })

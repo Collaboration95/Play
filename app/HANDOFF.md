@@ -1,90 +1,90 @@
-# Engine handoff: chat MCP and game MCP
+# Shopee Play: engine handoff
 
-The app exposes two MCP servers (Streamable HTTP, stateless). Your engine is an MCP client of the app.
+The app (`app/`) is the hub: seller studio, buyer feed, HTTP API, plan validation, build queue, verdicts and two MCP
+servers. Engines are MCP clients of the app (or, for chat today, an HTTP harness the app calls).
 
-| who | endpoint | skill to read first |
+| who | connects to | read first |
 | --- | --- | --- |
-| Raqmi (seller chat engine) | `http://localhost:3000/api/mcp/chat` | `skills/chat-engine/SKILL.md` (also MCP prompt `integrate-chat-engine`) |
-| Guru (game engine) | `http://localhost:3000/api/mcp/game` | `skills/game-engine/SKILL.md` (also MCP prompt `integrate-game-engine`) |
+| Raqmi (seller chat engine) | `http://localhost:3000/api/mcp/chat` (target); HTTP harness at `HARNESS_URL` (today) | [docs/integrate-chat-engine.md](docs/integrate-chat-engine.md), `skills/chat-engine/SKILL.md` (MCP prompt `integrate-chat-engine`) |
+| Guru (game engine) | `http://localhost:3000/api/mcp/game` | [docs/integrate-game-engine.md](docs/integrate-game-engine.md), `skills/game-engine/SKILL.md` (MCP prompt `integrate-game-engine`) |
 
-Contracts are served as resources (`contract://...`), read live from `src/lib/contracts/`.
+Tool, resource and prompt tables: [docs/mcp.md](docs/mcp.md). HTTP routes: [docs/api.md](docs/api.md).
 
-## Run the app
+## Current state
 
-```bash
-cd app && cp .env.example .env.local   # set MCP_TOKEN if the app is reachable by others
-npm run dev                            # http://localhost:3000
-node scripts/mcp-smoke.mjs             # lists tools/resources and calls a few (MCP_TOKEN env is sent as bearer)
-```
+- **Chat:** `CHAT_ENGINE` defaults to `harness` (in-process bridge, `src/lib/server/engines/harness-bridge.ts`, to
+  Raqmi's harness at `HARNESS_URL`, default `http://localhost:3001`). **No mock fallback**: if the engine is
+  unavailable, `POST /api/seller/chat` returns `503 { error, code: 'chat_engine_unreachable', retryable: true }` and
+  the studio shows an error card with Retry. `CHAT_ENGINE=mcp` waits for an external engine (503 if none polled in
+  30 s). `CHAT_ENGINE=mock` is explicit opt-in (used by `smoke-api`).
+- **Chat MCP flow** (recommended for Raqmi): `wait_for_seller_action` -> `get_session_context` -> `ask_mcq` ->
+  `ask_survey` / `pick_template` / `ask_customise` (one card at a time) -> `draft_game_plan` -> `confirm_plan` ->
+  `submit_game_plan` -> engine events (`build_progress`, `plan_issues`, `game_ready`, `generation_failed`) ->
+  `publish_game({ jobId })` -> `end_turn`. Context (product + seller profile) always comes from the server.
+- **Game MCP flow** (Guru): `wait_for_game_plan` -> `get_game_plan` -> `update_build_progress` -> (`validate_package`,
+  `simulate_play`) -> `register_game` -> `set_preview({ jobId })` -> seller publishes in chat -> buyer feed ->
+  `get_results` / `get_play_events`. Or `report_plan_issues` / `fail_generation`. `register_replay` enables
+  server-side score verification.
+- **Game stand-in:** the in-process mock game engine builds queued jobs when no external engine is connected and
+  polling `wait_for_game_plan` (30 s window). Mock template modules play any template without a registered module.
+- **Vouchers** are issued only by the app's `POST /api/complete` (server verdict, budgets, per-buyer cap).
+- `GET /api/demo/status`: `chatEngine`, `chatEngineConnected`, `harnessUrl?`, `harnessReachable?`, `chatEngineError?`,
+  `gameEngine`, `gameEngineConnected`, `packages`, `plays`. The `/demo` page shows it and has Reset demo.
 
-Auth: if `MCP_TOKEN` is set, send `Authorization: Bearer <token>`. Unset = open (localhost demo).
-
-## Connect your coding agent (to read contracts and skills)
-
-Claude Code:
-
-```bash
-claude mcp add --transport http playable-chat http://localhost:3000/api/mcp/chat --header "Authorization: Bearer $MCP_TOKEN"
-claude mcp add --transport http playable-game http://localhost:3000/api/mcp/game --header "Authorization: Bearer $MCP_TOKEN"
-```
-
-Codex (`~/.codex/config.toml`):
-
-```toml
-[mcp_servers.playable-chat]
-url = "http://localhost:3000/api/mcp/chat"
-bearer_token_env_var = "MCP_TOKEN"
-
-[mcp_servers.playable-game]
-url = "http://localhost:3000/api/mcp/game"
-bearer_token_env_var = "MCP_TOKEN"
-```
-
-Then ask your agent: "Read the integrate-chat-engine prompt (or integrate-game-engine) and the contract resources, then wire my engine."
-
-## Connect your runtime engine
-
-Use a local MCP client (`@modelcontextprotocol/client` in TS, `mcp` in Python) with Streamable HTTP. Do not use
-OpenAI's hosted MCP tool: OpenAI's servers cannot reach localhost. See `scripts/mcp-smoke.mjs` for a minimal client.
-
-- Chat engine: loop on `wait_for_seller_action`, keep the cursor, end every action with `end_turn`.
-  Test with `simulate_seller`.
-- Game engine: put `public/games/{template}@{version}.js`, call `register_template`, check with `validate_package`
-  and `simulate_play`, then open `/games?start=<packageId>`.
-
-## Mock fallback
-
-`CHAT_ENGINE=harness|mock|mcp` (default `harness`), `GAME_ENGINE=mock|mcp` in `.env.local`. With `harness`, if the
-harness `/health` fails the built-in mock engine answers the seller; with `mcp`, the same happens if no chat engine
-polled in the last 30s. Either way the demo never hangs.
-
-## Reference module (game engine)
-
-`public/games/perfect-fill@0.2.0.js` is a complete external GameModule with a pure `replay()`. Registering it
-over MCP also registers its replay on the server (`src/lib/server/replay-loader.ts`, hooked in
-`src/lib/server/tools/game.ts` `registerTemplate`). Details in `skills/game-engine/SKILL.md`.
+## Run (harness + app)
 
 ```bash
-node scripts/test-replay.mjs              # replay determinism
-npm run dev
-node scripts/register-sample-game.mjs     # register_template, validate_package, simulate_play (win + rejected cheat)
-```
-
-Then open `http://localhost:3000/games?start=pkg-seed-bottle`.
-
-## Run against the harness
-
-The studio runs on Raqmi's real seller harness (`seller-harness/` on `feat/seller-harness`) by default, with the mock as fallback.
-`src/lib/server/engines/harness-bridge.ts` maps studio actions to `/api/seller/{suggest,refine,generate,publish}`
-and renders results with the same cards as the mock.
-
-```bash
+# 1. Raqmi's harness: branch feat/seller-studio-integration-rebased
 cd seller-harness && npm i && MOCK_OPENAI=true PORT=3001 npm start     # drop MOCK_OPENAI for live OpenAI
-cd app && npm run dev                                                   # CHAT_ENGINE defaults to harness, HARNESS_URL to :3001
-node scripts/smoke-harness.mjs http://localhost:3000                   # start -> publish -> feed -> play -> voucher
+
+# 2. App
+cd app && npm install && cp .env.example .env.local   # set MCP_TOKEN if others can reach the app
+npm run dev                                           # http://localhost:3000, CHAT_ENGINE defaults to harness
 ```
 
-If `/health` fails, new sessions use the mock and the first message says so. `/api/demo/status` reports
-`harnessUrl`, `harnessReachable`, `activeChatEngine` and `chatFallback`. Known harness gaps (worked around in the bridge): `sellerGoal` is frozen after
-suggest (survey answers go in as a refine message), and an overrides-only refine is a 400 (template picks also send
-"Use <Template>."). Restarting the harness loses sessions; the bridge re-suggests once on 404.
+`/` has two buttons: Seller (`/seller-centre`) and Buyer (`/games`). Without the harness, the studio shows the
+"Chat engine unreachable" card; start the harness and press Retry. Windows: if npm installed Linux binaries, run
+`npm install --os=win32 --cpu=x64`.
+
+MCP auth: if `MCP_TOKEN` is set, send `Authorization: Bearer <token>`. Unset = open (localhost).
+
+## Smokes
+
+| Command | Needs |
+| --- | --- |
+| `node scripts/smoke-api.mjs http://localhost:3000` | App started with `CHAT_ENGINE=mock npm run dev` (it checks `chatEngine === 'mock'`) |
+| `node scripts/smoke-harness.mjs http://localhost:3000` | Harness on `HARNESS_URL`, app with default `CHAT_ENGINE` |
+| `node scripts/mcp-smoke.mjs http://localhost:3000` | App running; lists tools, resources and prompts on both MCP servers and calls a few (`MCP_TOKEN` env sent as bearer) |
+| `node scripts/register-sample-game.mjs http://localhost:3000` | App running; registers `perfect-fill@0.2.0`, validates, simulates a win and a rejected cheat |
+| `node scripts/test-replay.mjs` | Nothing; replay determinism of the reference module |
+
+## For Raqmi (chat)
+
+1. Point new work at `/app` and the chat MCP. The harness's own studio UI is superseded by `/app` (being ported).
+2. Harness branch `feat/seller-studio-integration-rebased` (on current main): `/api/seller/discover` powers the first
+   questions (the bridge renders them as mcq cards); harness `POST /api/feed/:id/complete` now returns 410.
+3. **Ask:** accept `sellerProfile` on `discover` / `suggest`. The bridge sends the server-side `product` and
+   `sellerProfile` there.
+4. Move the conversation onto the chat MCP flow above with `CHAT_ENGINE=mcp`: one question card at a time, never
+   invent rewards (respect `seller.voucherNorms`; the server enforces only hard limits), the server validates the plan,
+   keep LLM copy short. Worked transcript: [docs/integrate-chat-engine.md](docs/integrate-chat-engine.md).
+5. Test the `plan_issues` path with `mechanicParams.forceIssue: true` (mock game engine) and use `simulate_seller`.
+
+## For Guru (game)
+
+1. Poll `wait_for_game_plan` and build jobs end to end (progress -> `register_game` -> `set_preview`). While you
+   poll, the mock game engine leaves jobs to you.
+2. Use `report_plan_issues` with a legal `suggestion` when a plan cannot be built; you get the resubmission as a new job.
+3. Ship modules as `public/games/{template}@{version}.js` with a pure `replay()`; register with `register_template` /
+   `register_game { moduleUrl }` / `register_replay`. Reference: `public/games/perfect-fill@0.2.0.js`.
+4. Read results with `get_results` / `get_play_events`. Job transcript: [docs/integrate-game-engine.md](docs/integrate-game-engine.md).
+
+## Connect a coding agent
+
+```bash
+claude mcp add --transport http shopee-play-chat http://localhost:3000/api/mcp/chat --header "Authorization: Bearer $MCP_TOKEN"
+claude mcp add --transport http shopee-play-game http://localhost:3000/api/mcp/game --header "Authorization: Bearer $MCP_TOKEN"
+```
+
+Codex config and runtime client notes: [docs/mcp.md](docs/mcp.md). Runtime engines need a local MCP client
+(`@modelcontextprotocol/client`, Python `mcp`); hosted MCP tools cannot reach localhost.

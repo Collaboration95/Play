@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600" role="img" aria-label="Navy colourway">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fefce8"/><stop offset="1" stop-color="#fde68a"/></linearGradient>
+    <radialGradient id="sh" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#000" stop-opacity="0.22"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg)"/>
+  <ellipse cx="300" cy="510" rx="170" ry="26" fill="url(#sh)"/>
+  <path d="M150 380 Q150 210 300 205 Q450 210 450 380 Z" fill="#1d4ed8"/>
+  <path d="M300 205 L300 380" stroke="#000" stroke-opacity="0.15" stroke-width="4"/>
+  <path d="M210 260 Q300 230 390 260" stroke="#000" stroke-opacity="0.12" stroke-width="4" fill="none"/>
+  <circle cx="300" cy="205" r="12" fill="#1d4ed8" stroke="#000" stroke-opacity="0.2" stroke-width="3"/>
+  <path d="M140 380 Q300 360 520 420 Q520 450 470 455 Q300 420 140 410 Z" fill="#1d4ed8" stroke="#000" stroke-opacity="0.18" stroke-width="3"/>
+</svg>

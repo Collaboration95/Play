@@ -18,8 +18,8 @@ Errors are `{ error: string }` with the status below.
 | POST | `/api/consolation` | Take the RM1 consolation voucher |
 | GET | `/api/vouchers?productId=` | Buyer's vouchers |
 | POST | `/api/seller/chat` | Seller studio turn (AI SDK UI message stream) |
-| GET | `/api/demo/status` | Engine modes and counters |
-| POST | `/api/demo/reset` | Reset all in-memory state |
+| GET | `/api/demo/status` | Engine status and counters |
+| POST | `/api/demo/reset` | Reset demo state |
 | GET, POST, DELETE | `/api/mcp/chat`, `/api/mcp/game` | MCP servers, see [mcp.md](mcp.md) |
 
 ## Catalogue
@@ -83,21 +83,23 @@ Eligible after at least one miss, with a voucher reward, not won, not already ta
 | --- | --- |
 | start (first action of a session) | `{ type: 'start', productId, sellerGoal }` |
 | text | `{ type: 'text', text }` |
-| card answer | `{ type: 'card', answer: CardAnswer }` (survey, template_picker, customise, decision) |
+| card answer | `{ type: 'card', answer: CardAnswer }` (mcq, questionnaire, form, plan, template_picker, decision, survey, customise) |
 
 Response: AI SDK UI message stream, one assistant message per turn: text parts plus data parts `data-card` (`ChatCard`),
 `data-draft` (`{ draft, phase }`), `data-preview` (`GamePackage`), `data-published` (`{ packageId, feedPosition }`).
-Closes on the engine's `end_turn` or after 60 s.
+Closes on the engine's end of turn (`end_turn`, or automatically after an `ask_*` card) or after 60 s with
+"Still working, I'll continue on your next message." The session's engine is fixed at `start` (`CHAT_ENGINE`).
 
 | Status | When |
 | --- | --- |
-| 400 | `sessionId` or `action` missing |
+| 400 | `sessionId` or `action` missing, or `action.type: 'engine'` (engine events come from the game layer only) |
 | 404 | unknown sessionId with a non-start action, or unknown productId on start |
+| 503 | `{ error, code: 'chat_engine_unreachable', retryable: true }`: the session's chat engine is unavailable (`harness`: `{HARNESS_URL}/health` fails; `mcp`: no engine polled `/api/mcp/chat` in 30 s). No mock fallback: the studio shows an error card with Retry. |
 
 ## Demo
 
-**GET /api/demo/status** -> `{ chatEngine: 'mock'|'mcp'|'harness', chatEngineConnected, harnessUrl?, harnessReachable?, activeChatEngine, chatFallback, gameEngine: 'mock'|'mcp', gameEngineConnected, packages, plays }`.
-`chatEngine` is the configured engine (default `harness`); `activeChatEngine` is what a new session gets now, and `chatFallback` is true when that is the mock standing in.
-`harnessUrl` and `harnessReachable` only when `chatEngine` is `harness` (then `chatEngineConnected` = reachable).
+**GET /api/demo/status** -> `{ chatEngine: 'mock'|'mcp'|'harness', chatEngineConnected, harnessUrl?, harnessReachable?, chatEngineError?, gameEngine: 'mock'|'mcp', gameEngineConnected, packages, plays }`.
+`chatEngine` is `CHAT_ENGINE` (default `harness`). `chatEngineConnected` = that engine can serve a turn now; otherwise
+`chatEngineError` carries the same seller-facing text as the 503. `harnessUrl` / `harnessReachable` only when `chatEngine` is `harness`.
 
 **POST /api/demo/reset** -> `{ ok: true }`. Clears bus and store, re-seeds, re-attaches the in-process engines.

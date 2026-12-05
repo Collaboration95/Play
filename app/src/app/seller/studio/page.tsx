@@ -5,7 +5,7 @@ import { products } from "@/lib/mock-data"
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>
 
-/** Chat-first Game Studio: /seller/studio?productId=...&goal=...[&n=...] */
+/** Chat-first seller studio: /seller/studio?productId=...&goal=...[&n=...] */
 export default function SellerStudioPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <Suspense>

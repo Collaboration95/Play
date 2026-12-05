@@ -1,14 +1,22 @@
 // Game tool functions. The game MCP server, mock engine and tests call these.
 // OWNER: core agent (implements). MCP agent wraps them. Signatures are the contract; keep them.
+// Generation-job and analytics entry points at the bottom wrap ../jobs.ts and ../analytics.ts (game worktree).
 import type { TemplateDescriptor, GameContextSnapshot, CompleteResponse, InputEvent } from '../../contracts/game-context'
 import type { GamePackage } from '../../contracts/harness-types'
 import type { TemplateInfo } from '../../contracts/buyer'
+import type { BuildStage, GenerationJob, PlanIssue } from '../../contracts/game-plan'
+import { templates as TEMPLATE_IDS, type GameTemplate } from '../../contracts/harness-types'
 import '../fixtures'
 import { emit, pushGameEvent, waitForGameEvents as busWaitForGameEvents, type GameBusEvent } from '../bus'
 import { newId, store } from '../store'
 import { complete, getReplay, issuePlay } from '../play'
 import { loadReplay } from '../replay-loader'
 import { ToolError } from './chat'
+import {
+  failGeneration, getJob, registerGame, reportPlanIssues, setJobPreview, updateBuildProgress, waitForPlanJobs,
+  type RegisterGameInput, type StoredJob,
+} from '../jobs'
+import { getPlayEvents as analyticsPlayEvents, getResults as analyticsResults } from '../analytics'
 
 function findPackage(packageId: string): GamePackage {
   const e = store().packages.get(packageId)
@@ -170,4 +178,72 @@ export function getPlayStats(input: { packageId: string }): { plays: number; win
     avgScore: scored.length ? Math.round(scored.reduce((a, v) => a + v.verifiedScore, 0) / scored.length) : 0,
     vouchersLeft: st.budgets.get(input.packageId)?.remaining ?? 0,
   }
+}
+
+// ---------- Generation jobs (GamePlan -> game). Logic lives in ../jobs.ts; these are the game MCP entry points. ----------
+
+/** Long-poll queued GenerationJobs and claim them for the external engine. Marks the game engine connected. */
+export async function waitForGamePlan(input: { since?: number; timeoutMs?: number }): Promise<{ jobs: GenerationJob[]; cursor: number }> {
+  return waitForPlanJobs({ since: input.since, timeoutMs: input.timeoutMs, by: 'mcp' })
+}
+
+/** Everything an engine needs to build a job: the job, its plan, the featured product(s) and the template. */
+export function getGamePlan(input: { jobId: string }) {
+  const { gamePackage, ...job } = getJob(input.jobId) as StoredJob
+  const st = store()
+  return {
+    job,
+    plan: job.plan,
+    products: job.plan.productIds.map((id) => st.products.get(id)).filter(Boolean),
+    template: st.templates.get(job.plan.templateId) ?? null,
+    gamePackage: gamePackage ?? null,
+  }
+}
+
+export function updateGameBuildProgress(input: { jobId: string; stage: BuildStage; pct: number; message?: string }) {
+  store().engineSeen.game = Date.now()
+  return updateBuildProgress(input)
+}
+
+/** Register the generated game for a job: optional new module version + the GamePackage (built from the plan unless given). */
+export async function registerGeneratedGame(input: { jobId: string } & RegisterGameInput) {
+  store().engineSeen.game = Date.now()
+  const r = await registerGame(input.jobId, { moduleUrl: input.moduleUrl, gamePackage: input.gamePackage, meta: input.meta })
+  const check = validatePackage({ gamePackage: r.gamePackage })
+  return { ...r, validation: check }
+}
+
+/** Finish a job: ready, preview mounted in the seller studio, game_ready sent to the chat engine. */
+export function setJobGamePreview(input: { jobId: string; previewUrl?: string }) {
+  return setJobPreview(input.jobId, input.previewUrl)
+}
+
+export function reportGamePlanIssues(input: { jobId: string; issues: PlanIssue[] }) {
+  return reportPlanIssues(input)
+}
+
+export function failGameGeneration(input: { jobId: string; reason: string }) {
+  return failGeneration(input)
+}
+
+/** Load a module's replay() for server-side score checks. slugAtVersion: "perfect-fill@0.2.0" (template = part before @). */
+export async function registerReplayModule(input: { slugAtVersion: string; moduleUrl?: string }): Promise<{ ok: boolean; templateId: GameTemplate; version: string; moduleUrl: string; replay: boolean }> {
+  const [slug, version = ''] = input.slugAtVersion.split('@')
+  if (!(TEMPLATE_IDS as readonly string[]).includes(slug)) throw new ToolError(`Unknown template ${slug}; expected one of ${TEMPLATE_IDS.join(', ')}`)
+  const templateId = slug as GameTemplate
+  const moduleUrl = input.moduleUrl ?? `/games/${input.slugAtVersion}.js`
+  const replay = await loadReplay(templateId, moduleUrl)
+  if (!replay) throw new ToolError(`${moduleUrl} has no replay() export or is not a /games/*.js file`)
+  const tpl = store().templates.get(templateId)
+  if (tpl && tpl.moduleUrl === moduleUrl && !tpl.deterministic) store().templates.set(templateId, { ...tpl, deterministic: true })
+  store().engineSeen.game = Date.now()
+  return { ok: true, templateId, version, moduleUrl, replay }
+}
+
+export function getPlayEvents(input: { packageId?: string; templateId?: string; since?: number; limit?: number }) {
+  return analyticsPlayEvents(input)
+}
+
+export function getResults(input: { packageId?: string; templateId?: string }) {
+  return analyticsResults(input)
 }

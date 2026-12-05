@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600" role="img" aria-label="Pink colourway">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdf4ff"/><stop offset="1" stop-color="#f0abfc"/></linearGradient>
+    <radialGradient id="sh" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#000" stop-opacity="0.22"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg)"/>
+  <ellipse cx="300" cy="510" rx="170" ry="26" fill="url(#sh)"/>
+  <rect x="200" y="90" width="200" height="410" rx="40" fill="#db2777"/>
+  <rect x="220" y="110" width="160" height="370" rx="28" fill="#fff" fill-opacity="0.12"/>
+  <rect x="225" y="115" width="80" height="80" rx="20" fill="#111" fill-opacity="0.55"/>
+  <circle cx="248" cy="138" r="13" fill="#222"/><circle cx="282" cy="138" r="13" fill="#222"/><circle cx="248" cy="172" r="13" fill="#222"/>
+  <circle cx="300" cy="330" r="48" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="6"/>
+</svg>

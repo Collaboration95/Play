@@ -31,7 +31,7 @@ const tools = [
   { icon: Ticket, label: "Vouchers" },
   { icon: Radio, label: "Live" },
   { icon: Wallet, label: "Finance" },
-  { icon: Gamepad2, label: "Game Studio", href: "/seller/library", isNew: true },
+  { icon: Gamepad2, label: "Shopee Play", href: "/seller/library", isNew: true },
   { icon: Settings, label: "Shop Settings" },
 ]
 
@@ -58,7 +58,7 @@ export default function SellerCentrePage() {
             <AvatarFallback className="bg-sky-600 font-bold text-white">HH</AvatarFallback>
           </Avatar>
           <div>
-            <p className="font-semibold">HydroHaus Official</p>
+            <p className="font-semibold">Mei&apos;s Bottle Co.</p>
             <p className="text-xs text-slate-300">Preferred seller · Kuala Lumpur</p>
           </div>
         </div>

@@ -77,7 +77,7 @@ export function CardShell({ children, className }: { children: React.ReactNode; 
 export function Typing({ label }: { label?: string }) {
   return (
     <Ai className="py-2.5">
-      <span className="flex items-center gap-2" aria-live="polite" aria-label="Game Studio AI is typing">
+      <span className="flex items-center gap-2" aria-live="polite" aria-label="Shopee Play is typing">
         <span className="flex h-4 items-center gap-1">
           {[0, 1, 2].map((i) => (
             <motion.span

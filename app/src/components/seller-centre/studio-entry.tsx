@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { useLiveGames } from "./use-live-games"
 
-// Prominent Game Studio entry on the Seller Centre home, with a live games line from /api/feed.
+// Prominent Shopee Play entry on the Seller Centre home, with a live games line from /api/feed.
 export function StudioEntryCard() {
   const { state } = useLiveGames()
   const live =
@@ -28,7 +28,7 @@ export function StudioEntryCard() {
           </div>
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 font-bold">
-              Game Studio <Badge className="h-4 px-1.5 text-[9px]">NEW</Badge>
+              Shopee Play <Badge className="h-4 px-1.5 text-[9px]">NEW</Badge>
             </p>
             <p className="text-sm text-muted-foreground">Turn your products into playable shopping games with AI.</p>
             {live && (

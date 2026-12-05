@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react"
 import { AnimatePresence, motion } from "motion/react"
-import { Check, X } from "lucide-react"
+import { AlertTriangle, Check, X } from "lucide-react"
 
 import type { ProgressCard as ProgressCardT } from "@/lib/contracts/chat-cards"
+import type { BuildStage } from "@/lib/contracts/game-plan"
 import { cn } from "@/lib/utils"
 
 import { Ai } from "../chat-primitives"
@@ -14,6 +15,79 @@ import { Ai } from "../chat-primitives"
  * build happen. If the server streams updated versions of the same card, new steps keep revealing.
  */
 export function ProgressCard({ card }: { card: ProgressCardT }) {
+  // Build-job progress: the server re-emits the same cardId with fresh stage/pct; the thread replaces it in place.
+  if (card.jobId) return <JobProgressCard card={card} />
+  return <StepsProgressCard card={card} />
+}
+
+const STAGE_LABEL: Record<BuildStage, string> = {
+  queued: "Queued",
+  planning: "Planning",
+  generating: "Generating game",
+  assets: "Preparing assets",
+  testing: "Testing",
+  packaging: "Packaging",
+  ready: "Ready",
+}
+
+function JobProgressCard({ card }: { card: ProgressCardT }) {
+  const status = card.status ?? (card.stage === "ready" ? "ready" : "running")
+  const pct = Math.max(0, Math.min(100, Math.round(status === "ready" ? 100 : (card.pct ?? 0))))
+  const stage = card.stage ? STAGE_LABEL[card.stage] : "Starting"
+  const tone =
+    status === "ready"
+      ? { bar: "bg-success", text: "text-success", label: "Game ready" }
+      : status === "failed"
+        ? { bar: "bg-destructive", text: "text-destructive", label: "Build failed" }
+        : status === "needs_changes"
+          ? { bar: "bg-amber-500", text: "text-amber-600", label: "Needs changes" }
+          : { bar: "bg-primary", text: "text-primary", label: "Building your game..." }
+
+  return (
+    <Ai className={cn(status === "failed" && "ring-destructive/30", status === "needs_changes" && "ring-amber-500/40")}>
+      <span className="block w-60 space-y-2" aria-live="polite">
+        <span className="flex items-center justify-between gap-2 font-medium">
+          <span className="flex items-center gap-1.5">
+            {status === "ready" && <Check className="size-4 text-success" />}
+            {status === "failed" && <X className="size-4 text-destructive" />}
+            {status === "needs_changes" && <AlertTriangle className="size-4 text-amber-500" />}
+            {status === "running" && (
+              <span className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-accent border-t-primary" />
+            )}
+            {status === "running" ? card.title || tone.label : tone.label}
+          </span>
+          <span className={cn("text-xs tabular-nums", tone.text)}>{pct}%</span>
+        </span>
+        <span
+          className="block h-1.5 overflow-hidden rounded-full bg-muted"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+          aria-label="Build progress"
+        >
+          <motion.span
+            className={cn("block h-full rounded-full", tone.bar)}
+            initial={false}
+            animate={{ width: `${pct}%` }}
+            transition={{ duration: 0.5, ease: "easeOut" }}
+          />
+        </span>
+        <span className="flex items-center justify-between gap-2 text-xs">
+          <span className={cn("font-medium", status === "running" ? "text-foreground" : tone.text)}>{stage}</span>
+        </span>
+        {card.message && (
+          <span className={cn("block text-xs", status === "failed" ? "text-destructive" : "text-muted-foreground")}>
+            {card.message}
+          </span>
+        )}
+        {card.body && status !== "running" && <span className="block text-xs text-muted-foreground">{card.body}</span>}
+      </span>
+    </Ai>
+  )
+}
+
+function StepsProgressCard({ card }: { card: ProgressCardT }) {
   const [shown, setShown] = useState(0)
   const steps = card.steps
   useEffect(() => {

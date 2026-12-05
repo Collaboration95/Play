@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600" role="img" aria-label="Spill-proof lid">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fafaf9"/><stop offset="1" stop-color="#e7e5e4"/></linearGradient>
+    <radialGradient id="sh" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#000" stop-opacity="0.22"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg)"/>
+  <ellipse cx="300" cy="510" rx="170" ry="26" fill="url(#sh)"/>
+  <rect x="225" y="130" width="150" height="34" rx="12" fill="#1c1917"/>
+  <rect x="300" y="138" width="50" height="10" rx="5" fill="#57534e"/>
+  <path d="M220 165 L380 165 L360 505 L240 505 Z" fill="#b45309"/>
+  <path d="M240 185 L262 185 L252 480 L246 480 Z" fill="#fff" fill-opacity="0.3"/>
+  <rect x="228" y="300" width="144" height="56" fill="#000" fill-opacity="0.12"/>
+  <g><rect x="40" y="40" rx="22" width="329" height="44" fill="#fff" fill-opacity="0.85"/><text x="62" y="70" font-family="Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#222">600ml · spill-proof</text></g>
+</svg>

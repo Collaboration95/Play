@@ -82,11 +82,20 @@ export const option = z.object({
   recommended: z.boolean().optional(),
 })
 
+const formValue = z.union([z.string(), z.number(), z.boolean(), z.array(z.string())])
+
 export const cardAnswer = z.discriminatedUnion('kind', [
   z.object({ cardId: z.string(), kind: z.literal('survey'), values: z.array(z.string()), other: z.string().optional() }),
   z.object({ cardId: z.string(), kind: z.literal('template_picker'), value: gameTemplate }),
   z.object({ cardId: z.string(), kind: z.literal('customise'), values: z.record(z.enum(['durationSeconds', 'difficulty', 'reward']), z.unknown()) }),
   z.object({ cardId: z.string(), kind: z.literal('decision'), value: z.enum(['confirm', 'cancel', 'edit']) }),
+  z.object({ cardId: z.string(), kind: z.literal('mcq'), values: z.array(z.string()), other: z.string().optional() }),
+  z.object({
+    cardId: z.string(), kind: z.literal('questionnaire'),
+    answers: z.record(z.string(), z.object({ values: z.array(z.string()).optional(), other: z.string().optional(), text: z.string().optional() })),
+  }),
+  z.object({ cardId: z.string(), kind: z.literal('form'), values: z.record(z.string(), formValue) }),
+  z.object({ cardId: z.string(), kind: z.literal('plan'), value: z.enum(['approve', 'edit']), note: z.string().optional() }),
 ])
 
 const cardBase = {
@@ -109,6 +118,37 @@ const customiseField = z.discriminatedUnion('key', [
   }),
 ])
 
+// ---------- two-way question cards (ask_* tools) ----------
+
+export const questionnaireQuestion = z.object({
+  id: z.string().min(1).describe('Key of this question in the answer.'),
+  label: z.string().min(1),
+  type: z.enum(['single', 'multi', 'text']),
+  options: z.array(option).optional().describe('Required for single / multi.'),
+  allowOther: z.boolean().optional(),
+  required: z.boolean().optional().describe('Default true.'),
+  placeholder: z.string().optional().describe('text only'),
+})
+
+const fieldExtra = { required: z.boolean().optional(), hint: z.string().optional() }
+export const formField = z.discriminatedUnion('type', [
+  z.object({ key: z.string().min(1), label: z.string(), type: z.literal('text'), value: z.string().optional(), placeholder: z.string().optional(), maxLength: z.number().int().positive().optional(), ...fieldExtra }),
+  z.object({ key: z.string().min(1), label: z.string(), type: z.literal('number'), value: z.number().optional(), min: z.number().optional(), max: z.number().optional(), step: z.number().optional(), unit: z.string().optional(), ...fieldExtra }),
+  z.object({ key: z.string().min(1), label: z.string(), type: z.literal('slider'), value: z.number().optional(), min: z.number(), max: z.number(), step: z.number().optional(), unit: z.string().optional(), ...fieldExtra }),
+  z.object({ key: z.string().min(1), label: z.string(), type: z.literal('segmented'), value: z.string().optional(), options: z.array(option).min(2), ...fieldExtra }),
+  z.object({ key: z.string().min(1), label: z.string(), type: z.literal('color'), value: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(), ...fieldExtra }),
+  z.object({ key: z.string().min(1), label: z.string(), type: z.literal('product'), value: z.array(z.string()).optional(), multi: z.boolean().optional(), productIds: z.array(z.string()).optional().describe("Ids to choose from; default: the seller's shop."), ...fieldExtra }),
+  z.object({ key: z.string().min(1), label: z.string(), type: z.literal('toggle'), value: z.boolean().optional(), ...fieldExtra }),
+])
+
+const progressExtra = {
+  jobId: z.string().optional(),
+  stage: z.enum(['queued', 'planning', 'generating', 'assets', 'testing', 'packaging', 'ready']).optional(),
+  pct: z.number().min(0).max(100).optional(),
+  message: z.string().optional(),
+  status: z.enum(['running', 'ready', 'failed', 'needs_changes']).optional(),
+}
+
 export const chatCard = z.discriminatedUnion('kind', [
   z.object({ ...cardBase, kind: z.literal('survey'), field: z.literal('productHighlight'), mode: z.enum(['single', 'multi']), options: z.array(option).min(1), allowOther: z.boolean() }),
   z.object({ ...cardBase, kind: z.literal('template_picker'), options: z.array(option.extend({ value: gameTemplate, previewBadge: z.string(), mechanic: z.string() })).min(1) }),
@@ -117,8 +157,11 @@ export const chatCard = z.discriminatedUnion('kind', [
     ...cardBase, kind: z.literal('decision'), action: z.enum(['generate', 'publish']),
     options: z.array(option.extend({ value: z.enum(['confirm', 'cancel', 'edit']), style: z.enum(['primary', 'secondary']).optional() })).min(1),
   }),
-  z.object({ ...cardBase, kind: z.literal('progress'), steps: z.array(generationStep) }),
+  z.object({ ...cardBase, kind: z.literal('progress'), steps: z.array(generationStep), ...progressExtra }),
   z.object({ ...cardBase, kind: z.literal('preview'), gamePackage }),
+  z.object({ ...cardBase, kind: z.literal('mcq'), mode: z.enum(['single', 'multi']), options: z.array(option).min(1), allowOther: z.boolean(), minSelect: z.number().int().min(0).optional(), maxSelect: z.number().int().min(1).optional() }),
+  z.object({ ...cardBase, kind: z.literal('questionnaire'), questions: z.array(questionnaireQuestion).min(1), submitLabel: z.string().optional() }),
+  z.object({ ...cardBase, kind: z.literal('form'), fields: z.array(formField).min(1), submitLabel: z.string().optional() }),
 ])
 
 export const sellerAction = z.discriminatedUnion('type', [

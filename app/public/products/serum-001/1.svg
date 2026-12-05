@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600" role="img" aria-label="Vitamin C serum bottle">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffbeb"/><stop offset="1" stop-color="#fcd34d"/></linearGradient>
+    <radialGradient id="sh" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#000" stop-opacity="0.22"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg)"/>
+  <ellipse cx="300" cy="510" rx="170" ry="26" fill="url(#sh)"/>
+  <rect x="270" y="110" width="60" height="80" rx="14" fill="#1f2937"/>
+  <rect x="285" y="190" width="30" height="24" fill="#e5e7eb"/>
+  <rect x="225" y="210" width="150" height="300" rx="30" fill="#f59e0b" fill-opacity="0.9"/>
+  <rect x="245" y="290" width="110" height="130" rx="10" fill="#fff" fill-opacity="0.85"/>
+  <text x="300" y="350" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="34" font-weight="800" fill="#c2410c">C</text>
+  <text x="300" y="390" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#444">15% SERUM</text>
+</svg>
