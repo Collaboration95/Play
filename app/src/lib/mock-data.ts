@@ -47,7 +47,7 @@ export const DEMO_BUYER_NAME = "Aina"
 
 /** Seller shops. Every product below belongs to exactly one (Product.shopId); profiles are seeded server-side. */
 export const shops = [
-  { shopId: "shop-demo", shopName: "Mei's Bottle Co.", tier: "Preferred" },
+  { shopId: "shop-demo", shopName: "Mei's shop", tier: "Preferred" },
   { shopId: "shop-mall", shopName: "UrbanNest Official Store", tier: "Mall" },
 ] as const
 export type ShopId = (typeof shops)[number]["shopId"]
@@ -62,7 +62,7 @@ export const products: Product[] = [
     price: 30,
     originalPrice: 49.9,
     currency: "MYR",
-    seller: "Mei's Bottle Co.",
+    seller: "Mei's shop",
     stock: 240,
     images: img("bottle-001"),
     category: "Drinkware",
@@ -107,7 +107,7 @@ export const products: Product[] = [
     price: 45.9,
     originalPrice: 65.9,
     currency: "MYR",
-    seller: "Mei's Bottle Co.",
+    seller: "Mei's shop",
     stock: 160,
     images: img("tumbler-001"),
     category: "Drinkware",

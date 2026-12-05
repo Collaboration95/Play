@@ -35,6 +35,8 @@ const tools = [
   { icon: Settings, label: "Shop Settings" },
 ]
 
+const SHOP_NAME = "Mei's shop"
+
 export default function SellerCentrePage() {
   return (
     <PhoneFrame className="bg-slate-50">
@@ -55,10 +57,10 @@ export default function SellerCentrePage() {
         </div>
         <div className="mt-4 flex items-center gap-3">
           <Avatar className="size-11 border-2 border-white/30">
-            <AvatarFallback className="bg-sky-600 font-bold text-white">MB</AvatarFallback>
+            <AvatarFallback className="bg-sky-600 font-bold text-white">{SHOP_NAME.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</AvatarFallback>
           </Avatar>
           <div>
-            <p className="font-semibold">Mei&apos;s Bottle Co.</p>
+            <p className="font-semibold">{SHOP_NAME}</p>
             <p className="text-xs text-slate-300">Preferred seller · Kuala Lumpur</p>
           </div>
         </div>

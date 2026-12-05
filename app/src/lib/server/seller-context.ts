@@ -10,7 +10,7 @@ export const DEFAULT_SHOP_ID = 'shop-demo'
 /** Built-in demo seller, used when store().sellers has no profile for the shop. */
 export const DEFAULT_SELLER: SellerProfile = {
   shopId: DEFAULT_SHOP_ID,
-  shopName: "Mei's Bottle Co.",
+  shopName: "Mei's shop",
   tier: 'Preferred',
   mainCategory: 'Home & Living',
   region: 'MY',

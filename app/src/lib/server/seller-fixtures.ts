@@ -27,7 +27,7 @@ export const SELLERS: SellerProfile[] = [
     // Matches seller-context DEFAULT_SELLER (same norms), with campaigns on its own products.
     // Products: bottle-001 (RM30, hero) and tumbler-001 (RM45.90). RM5 typical = 11-17% of price.
     shopId: DEMO_SHOP_ID,
-    shopName: "Mei's Bottle Co.",
+    shopName: "Mei's shop",
     tier: 'Preferred',
     mainCategory: 'Drinkware',
     region: 'MY',

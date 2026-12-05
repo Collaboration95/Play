@@ -71,7 +71,7 @@ Concurrency: an `ask_*` call blocks that session for up to 25 s. Run one worker 
 
 ## 3. Worked example (MCP transcript)
 
-Product `bottle-001` ("750ml Water Bottle", RM30), demo seller "Mei's Bottle Co." Results are abbreviated (`...`).
+Product `bottle-001` ("750ml Water Bottle", RM30), demo seller "Mei's shop" Results are abbreviated (`...`).
 Ids are illustrative.
 
 **Start**
@@ -83,7 +83,7 @@ Ids are illustrative.
       "context": { "sessionId": "7c1e...",
         "product": { "productId": "bottle-001", "title": "750ml Water Bottle", "price": 30, "currency": "MYR",
                      "features": ["750ml", "Leakproof", "BPA-free"], "stock": 240, ... },
-        "seller": { "shopId": "shop-demo", "shopName": "Mei's Bottle Co.", "tier": "Preferred",
+        "seller": { "shopId": "shop-demo", "shopName": "Mei's shop", "tier": "Preferred",
                     "voucherNorms": { "typicalValue": 5, "maxValue": 15, "typicalQuantity": 100,
                                       "monthlyBudget": 1500, "currency": "MYR" }, ... },
         "sellerGoal": "Push the 750ml bottle", "priorAnswers": [] } }],
