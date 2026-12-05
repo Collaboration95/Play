@@ -7,7 +7,7 @@ import { withToken } from '@/lib/server/mcp/schemas'
 export const maxDuration = 60
 
 const handler = withToken(createMcpHandler(initChatServer, {
-  serverInfo: { name: 'playable-commerce-chat', version: '0.1.0' },
+  serverInfo: { name: 'shopee-play-chat', version: '0.1.0' },
   instructions: CHAT_INSTRUCTIONS,
 }))
 

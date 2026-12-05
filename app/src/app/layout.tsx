@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Playable Commerce",
+  title: "Shopee Play",
   description: "Turn every product into a playable experience.",
 };
 

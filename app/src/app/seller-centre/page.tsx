@@ -31,7 +31,7 @@ const tools = [
   { icon: Ticket, label: "Vouchers" },
   { icon: Radio, label: "Live" },
   { icon: Wallet, label: "Finance" },
-  { icon: Gamepad2, label: "Game Studio", href: "/seller/library", isNew: true },
+  { icon: Gamepad2, label: "Shopee Play", href: "/seller/library", isNew: true },
   { icon: Settings, label: "Shop Settings" },
 ]
 
