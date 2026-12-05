@@ -124,6 +124,24 @@ const CONTEXT: Record<string, Ctx> = {
   },
 }
 
+/** Brand colours for Guru's playables generator (PG_PRODUCT color/accent/colorVariants). Keys are variant ids. */
+const LOOK: Record<string, { color: string; accent: string; swatches: Record<string, string> }> = {
+  'bottle-001': { color: '#8ecae6', accent: '#023e8a', swatches: { 'light-blue': '#8ecae6', clear: '#e8f4f8' } },
+  'cap-001': { color: '#f77f00', accent: '#1b1b2f', swatches: { orange: '#f77f00', navy: '#1d3557', green: '#2d6a4f', black: '#111111', cream: '#f1e3c6' } },
+  'case-001': { color: '#7b2cbf', accent: '#f0e6ff', swatches: { purple: '#7b2cbf', pink: '#e5989b', slate: '#5c677d' } },
+  'tumbler-001': { color: '#b5835a', accent: '#2b2d42', swatches: { caramel: '#b5835a', charcoal: '#36454f' } },
+  'serum-001': { color: '#ffb703', accent: '#7f5539', swatches: {} },
+  'kerepek-001': { color: '#e85d04', accent: '#6a040f', swatches: {} },
+  'earbuds-001': { color: '#222222', accent: '#ee4d2d', swatches: { black: '#222222', white: '#f5f5f5', blue: '#219ebc', sage: '#a3b18a' } },
+  'sneakers-001': { color: '#2a9d8f', accent: '#f4f1de', swatches: { teal: '#2a9d8f', white: '#f8f9fa', navy: '#1d3557' } },
+}
+
+/** Initials for in-game logo text: capitals of the first word ("HydroMei" -> "HM"), else first letters of the words. */
+function shopInitials(name: string): string {
+  const words = name.split(/\s+/)
+  return (words[0].match(/[A-Z]/g)?.join('') || words.map((w) => w[0]).join('')).slice(0, 2).toUpperCase()
+}
+
 export function productContextFor(p: (typeof mockProducts)[number]): ProductContext {
   const c = CONTEXT[p.productId]
   return {
@@ -143,6 +161,21 @@ export function productContextFor(p: (typeof mockProducts)[number]): ProductCont
     rating: c?.rating ?? 4.5,
     ratingCount: c?.ratingCount ?? 0,
     sold: c?.sold ?? 0,
+    ...pgLook(p, c),
+  }
+}
+
+function pgLook(p: (typeof mockProducts)[number], c: Ctx | undefined): Partial<ProductContext> {
+  const shop = SELLERS.find((s) => s.shopId === p.shopId)?.shopName
+  const look = LOOK[p.productId]
+  return {
+    ...(shop ? { shop, logoText: shopInitials(shop) } : {}),
+    ...(look ? {
+      color: look.color,
+      accent: look.accent,
+      colorVariants: (c?.variants ?? []).filter((v) => look.swatches[v.id]).map((v) => ({ name: v.label, color: look.swatches[v.id] })),
+    } : {}),
+    ...(p.images?.[0] ? { photo: p.images[0] } : {}),
   }
 }
 
