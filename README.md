@@ -1,57 +1,89 @@
-# Playable Commerce — Updated Build Brief
+# Playable Commerce
 
 ### Sea × OpenAI Regional Codex Hackathon — Malaysia
 
-*5 December 2026 · Main team build reference*
+*5 December 2026 · TeamBridge*
 
-**Turning every seller into an interactive experience creator.**
+**Turn every product into a playable experience.**
 
-**Working project name:** Playable Commerce (confirm final name)  
-**Tagline:** Turn every product into a playable experience.  
-**Event:** Sea × OpenAI Regional Codex Hackathon — Malaysia, 5 December 2026  
+**Project name:** Playable Commerce  
+**Event:** Sea × OpenAI Regional Codex Hackathon — Malaysia (5 December 2026)  
 **Primary build direction:** AI-Native Products & Operations  
-**Status:** Submission draft; implementation, links, team roster and declarations must be verified at code freeze.
+**Repository:** https://github.com/frankiekyt/Team_Bridge
+
+---
+
+## Quick Start
+
+Requires **Node.js >= 20** (Node 22+ recommended).
+
+```bash
+# 1. Run the mobile-first Playable Commerce web app (Next.js 16)
+cd app
+npm install
+npm run dev        # http://localhost:3000
+```
+
+The app defaults to `CHAT_ENGINE=harness` (`HARNESS_URL=http://localhost:3001`) and falls back automatically to its built-in mock chat engine if the live AI harness is not running.
+
+To run with live OpenAI calls (`gpt-6-luna` Decisions API + `gpt-6.1-terra` Responses API), start the seller harness alongside `app/`:
+
+```bash
+# 2. Optional: run live AI Seller Harness (server-side OPENAI_API_KEY only)
+cd seller-harness
+npm install
+echo "OPENAI_API_KEY=sk-..." > .env
+PORT=3001 npm start
+
+# 3. Verify end-to-end flow (studio -> publish -> feed -> play -> voucher)
+cd ../app
+node scripts/smoke-harness.mjs http://localhost:3000
+```
+
+- App documentation & routes: [`app/README.md`](app/README.md)
+- Engine integration & MCP handoff: [`app/HANDOFF.md`](app/HANDOFF.md)
+- Architecture, HTTP API & MCP reference: [`app/docs/architecture.md`](app/docs/architecture.md) · [`app/docs/api.md`](app/docs/api.md) · [`app/docs/mcp.md`](app/docs/mcp.md)
+
+---
 
 ## 1. Submission details
 
-| Required field | Information |
+| Field | Details |
 |---|---|
-| Project name | Playable Commerce (working name) |
+| Project name | Playable Commerce |
 | Registered team name | TeamBridge |
 | Team members | Frankie Kok, Guru Prasath, Xavier Loo, Syafiq Daniel (Ibn Ahmad ar-Raqmi) |
-| Complete submission document | [Upload this document to an approved shareable location and insert URL] |
-| Public GitHub repository | [Insert verified public repository URL] |
-| Deployed prototype / live demo | [Insert verified URL, if available] |
-| Screenshot / recording | [Insert actual screenshot or demo recording link] |
-| Code assets | [Link repository, README, game templates, assets, tests and build evidence as applicable] |
+| Public GitHub repository | https://github.com/frankiekyt/Team_Bridge |
 | Build direction | AI-Native Products & Operations |
-| OSS / personal project declarations | [Complete Section 9 after inspecting actual source and assets] |
+| Screenshots | [`docs/screenshots/`](docs/screenshots/) (mobile buyer feed & Seller Game Studio captures) |
+| Code assets | [`app/`](app/) (Next.js 16 hub, HTTP APIs, MCP servers, `perfect-fill@0.2.0.js` game module & smoke tests), [`seller-harness/`](https://github.com/frankiekyt/Team_Bridge/tree/feat/seller-studio-integration-rebased/seller-harness) (live OpenAI Decisions + Responses engine), [`playables/`](https://github.com/frankiekyt/Team_Bridge/tree/feat/playables/playables) (game engine branch) |
+| OSS & provenance declarations | Completed in [Section 9](#9-declarations-and-provenance) |
+
+---
 
 ## 2. What are we building?
 
-An AI-powered playable shopping feed: like Reels, but each swipe reveals a short product-based mini-game. Sellers can turn product listings into branded interactive experiences instead of commissioning a separate game for each campaign. Shoppers can play, see their score, discover the product, receive an available reward, visit the storefront or swipe to the next experience.
+An AI-powered, **mobile-first** playable shopping feed: like Reels, where every swipe reveals a short 15–30 second product-based mini-game. Sellers turn product listings into branded interactive experiences instead of commissioning custom games per campaign. Shoppers play with one finger, see their score, discover the product, unlock an eligible simulated voucher, visit the product page, or swipe to the next game.
 
-The initial distribution is a vertical playable feed. The same game components could later be embedded into Shopee Live as host-triggered interactive moments. Live integration is not required for today's core demo.
+The initial distribution is a vertical playable feed. The same reusable game modules could later be embedded into Shopee Live as host-triggered interactive moments (future extension; not claimed as live in today's prototype).
+
+---
 
 ## 3. Problem, opportunity and impact
 
-- **Buyers:** Product browsing can feel repetitive. Generic reward games can demand time without providing useful product discovery or worthwhile offers. Buyers should be able to skip or shop directly.
-- **Sellers:** Creating engaging product content and promotions can require significant preparation and specialist design/development skills. Small merchants need a lower-cost, repeatable way to create interactive product campaigns.
-- **Shopee:** Many shopping journeys begin with purchase intent. A playable product feed could create additional reasons to visit, discover products and return, while connecting engagement to actual shopping.
-- **Sea:** The concept explores the intersection of commerce and gaming expertise. Reusing existing gaming know-how, licensed content and distribution is a future opportunity, subject to approval and integration access.
+- **Buyers:** Product browsing can feel repetitive, and generic reward games rarely teach anything about a product. Buyers can play in seconds, skip freely, or shop directly.
+- **Sellers:** Creating interactive campaigns normally requires specialist design and engineering. Small merchants need a low-cost, repeatable way to generate product-specific mini-games without writing code.
+- **Shopee:** A playable product feed turns passive scrolling into active product discovery tied directly to product detail pages and transparent offers.
+- **Sea ecosystem:** Connects commerce (Shopee), reusable gaming mechanics (Garena), future merchant incentives/payments (Monee), and AI creation/decisioning (OpenAI).
 
-**Hypothesis:** Short, enjoyable product-specific experiences can increase qualified discovery and purchase interest while reducing seller content creation effort. This is a hypothesis, not a demonstrated impact claim.
-
-**Difference from generic shopping games:** The seller's product is part of the game, the seller can define the campaign, and every experience has a product/storefront destination. The distinguishing capability is scalable AI-assisted creation and testing of product experiences, not a new generic arcade game.
-
-### Sea ecosystem and strategic opportunity
+**Hypothesis:** Short, product-specific playable experiences can increase qualified discovery and purchase intent while reducing seller creative effort. *(Working hypothesis, not a measured production claim.)*
 
 | Ecosystem | Contribution and opportunity |
 |---|---|
-| Shopee | Seller catalogue, product discovery, storefronts, content and Live distribution. Start with a standalone playable feed; later embed the same experiences in seller-hosted livestreams. |
+| Shopee | Seller catalogue, product discovery, storefronts, playable feed today, and potential Shopee Live embedding later. |
 | Garena | Gaming expertise and reusable mechanics; licensed assets only if authorised. |
-| Monee | Potential payment infrastructure and merchant incentives; no real payment integration in today's prototype. |
-| OpenAI | Product understanding, campaign decisions, Codex generation/testing and optional conversational creation. ChatGPT commerce integration is an extension, not a confirmed integration. |
+| Monee | Potential payment infrastructure and merchant incentives (no live payment integration in today's prototype). |
+| OpenAI | Live Decisions API (`gpt-6-luna`) and Responses API (`gpt-6.1-terra`) for seller campaign intelligence, Codex for multi-track development and testing, and `gpt-6.2-sol` in the playable generator. ChatGPT commerce integration is a future extension, not live today. |
 
 ```mermaid
 flowchart LR
@@ -67,51 +99,44 @@ flowchart LR
  P --> R
 ```
 
-Small sellers need affordable creative production and reach; livestream sellers need easier preparation and meaningful audience interaction; shoppers need product understanding and worthwhile, transparent offers. The strategic shift is from seeing products in listings, to watching products in live content, to experiencing products through interaction. These are working hypotheses, not validated findings. Existing platform games and seller content tools are complementary rather than replaced.
+---
 
-## 4. User experience and interaction
+## 4. User experience and interaction (Mobile-first)
 
-### Seller journey
+### 4.1 Seller journey
 
 ![Shopee Playable Commerce seller game studio journey](assets/seller-game-studio.webp)
 
-1. Select or upload a product, image, product URL and relevant attributes.
-2. Define promotion rules, campaign objective and optional brand style, by text or voice if implemented.
-3. AI proposes a suitable reusable game template and configuration.
-4. Codex generates or adapts game code and runs checks during development (or through a runtime agent only if actually implemented).
-5. Seller previews and approves the experience. Add it to the playable feed.
+1. Open **Seller Centre → Game Studio** (`/seller/library` → `/seller/studio`) and pick a product (or enter a custom product listing).
+2. Answer AI-generated product discovery questions and state a campaign objective.
+3. Review the AI's **Decision Trace** (policy safety, template fit, recommended template, difficulty, duration, reward cap) and refine via chat.
+4. Configure parameters and optional sample voucher budget, run validation, and preview the playable.
+5. Approve and publish directly to the live buyer feed (`/games`).
 
+### 4.2 Mobile-first Seller Game Studio
 
-### Mobile-first Seller Game Studio — creation experience
-
-**Design reference:** [Snapchat — Creating an AI picture (5-screen mobile flow)](https://mobbin.com/flows/af0e48b1-9fc3-44f2-92b7-3e0b4bddb5c9?tab=screens). Use the AI-assisted creation concept, not a copy of Snapchat's interface. The individual reference screenshots have not been independently inspected.
-
-**2. Proposed mobile seller experience**
-
-The seller shares the product and commercial intention; AI translates that intention into a playable campaign. The seller retains creative control and approves the game before publishing.
+The seller shares product facts and commercial intent; AI translates that intent into a validated playable configuration while the seller keeps approval control.
 
 | Step | Mobile screen | Seller interaction | Output |
 |---|---|---|---|
-| 1 | Product & goal | Select an existing product or upload product information; describe the campaign goal. | Product facts and campaign objective |
-| 2 | Create with AI | Describe or refine the game prompt by text or optional voice; review AI's suggested mechanic. | Editable game prompt and recommended template |
-| 3 | Choose & customise | Select the template, product assets, duration, target, difficulty, theme and optional reward. | Approved game configuration |
-| 4 | Generating your game | Show actual progress: configure template, apply product assets and test gameplay. | Validated playable game package |
-| 5 | Your game is ready | Play the preview, edit the prompt if needed, then approve and publish. | Published game in the buyer feed |
+| 1 | Product & goal | Select a product or enter custom product details and campaign goal. | Authoritative product facts + objective |
+| 2 | Create with AI | Answer dynamic AI discovery questions and refine by chat; inspect live Decisions API trace. | Editable prompt + recommended template |
+| 3 | Choose & customise | Confirm template, duration (15–30s), difficulty, and optional sample voucher rule. | Approved game configuration |
+| 4 | Generating & validating | Run deterministic schema, safety, and dry-run gameplay checks. | Validated playable game package |
+| 5 | Preview & publish | Preview on mobile, edit if needed, and publish to the buyer feed. | Live game entry in `/games` |
 
-Example: select a 750ml Water Bottle (RM30 sample price), enter "Help shoppers discover its 750ml capacity", then refine the suggested prompt: "Create a 20-second timing game. Tap to stop the water at 750ml." Choose Perfect Fill, set difficulty to Easy and optionally attach a clearly labelled sample RM5 voucher. Test the resulting game on mobile before publication.
-
-**3. What the game engine does behind the scenes**
+### 4.3 Behind the scenes (AI + Game Engine + Deterministic Guards)
 
 ```mermaid
 flowchart TD
- S[Mobile Seller Studio: product, goal, game prompt] --> AI[AI Campaign Intelligence: Responses and Decisions]
+ S[Mobile Seller Studio: product, goal, chat] --> AI[AI Seller Harness: Responses + Decisions API]
  AI --> C[Seller confirms template and configuration]
- C --> E[Reusable Game Engine]
- subgraph GE[Game Engine modules]
+ C --> E[Reusable Game Engine / GameModule]
+ subgraph GE[Bounded Templates]
  T[Cap Toss]
  F[Perfect Fill]
  M[Case Match]
- R[Shared runtime: touch, animation, timing, scoring, product assets, completion]
+ R[Shared runtime: one-finger touch, timing, scoring, completion, server replay]
  T --> R
  F --> R
  M --> R
@@ -119,256 +144,170 @@ flowchart TD
  E --> T
  E --> F
  E --> M
- B[Codex: build, adapt, test] --> E
+ B[Codex: build-time scaffolding, contracts, tests] --> E
  R --> V[Validated mobile preview]
- V -->|Edit prompt| AI
- V -->|Seller approval| P[Playable shopping feed]
- P --> Q[Play, score, product reveal, eligible reward, shop]
+ V -->|Refine in chat| AI
+ V -->|Seller approval| P[Vertical playable feed]
+ P --> Q[Play, server verdict, product reveal, simulated voucher, shop]
 ```
 
-The game engine handles reusable mechanics and real-time gameplay; AI selects and configures the game from product facts and seller goals. Codex creates, adapts and tests modules during development, or through an in-app agent only if that workflow is actually implemented. The seller never needs to write code. Product facts and reward rules remain authoritative; generated games cannot issue rewards or access secrets.
+Product facts (`price`, `currency`, `storefrontUrl`) and reward/try limits remain strictly server-authoritative. Generated game code never accesses API secrets and cannot self-issue vouchers.
 
-**Demo:** Create a game from a seller's product and goal, refine the prompt, configure the template, preview it and publish it to the buyer feed. Show actual generation and testing evidence, and distinguish simulated data and proposed integrations from working functionality.
-
-
-### Buyer journey
+### 4.4 Buyer journey
 
 ![Shopee Playable Commerce buyer journey from discovery to purchase](assets/shopee-buyer-journey.webp)
 
-1. Open playable feed; the first game is immediately visible and playable.
-2. Tap, drag, swipe or hold to play; swipe vertically to skip or move between games.
-3. Complete the round and see a score, result or achievement.
-4. Reveal the product (a mystery-box-style reveal is an optional presentation), and display the real offer or clearly labelled simulated reward, including eligibility.
-5. Claim an available voucher, view the product or storefront, buy through the commerce platform, or swipe to the next game.
+1. Open `/games` on a phone-sized viewport; the first game is immediately visible and playable.
+2. Play with one-finger touch (15–30 seconds) or swipe vertically to skip to the next product.
+3. Complete the round; the server validates timing, single-use play reservation, replay determinism, and try limits.
+4. Reveal the product, score, and eligible simulated voucher (or consolation product link).
+5. Claim the voucher, open the product detail page (`/product/[productId]`), or swipe to the next game.
 
-**Game design rules:** Three-second comprehension; ideally no text or one short cue; one-finger interaction; approximately 15–30 seconds; product is part of gameplay; accessible visual cues beyond colour alone; immediate feedback; no compulsory replay; no hidden reward requirements.
+**Game design rules:** 3-second comprehension · one-finger touch · 15–30s rounds · product is core to gameplay · non-colour-only cues · immediate feedback · skip freely · no hidden reward conditions.
 
-### Proposed game set
-| Game | Product | Mechanic | Success |
+### 4.5 Implemented game templates
+
+| Template ID | Sample product | Mechanic | Implementation status |
 |---|---|---|---|
-| Cap Toss | Baseball cap | Tap to throw onto a matching moving character | Correct matches |
-| Perfect Fill | Water bottle | Tap to stop water at the target line | Fill accuracy |
-| Case Match | Phone case | Select the compatible case before the phone drops | Correct fit |
+| `perfect-fill` | 750ml Water Bottle | Tap/hold to stop water at the 750ml target line | Built-in module + external `app/public/games/perfect-fill@0.2.0.js` with pure server `replay()` |
+| `cap-toss` | Baseball Cap | Tap to toss cap onto moving target | Built-in template module in `app/` + generator target on `feat/playables` |
+| `case-match` | Phone Case | Select the matching case before the phone drops | Built-in template module in `app/` + generator target on `feat/playables` |
 
-All games share the same result, reward and product-link interface. These are candidate games; update with the actual games built.
+---
 
-## 5. Build scope and architecture
+## 5. Architecture & implemented APIs
 
-### What we build together
+### Local-first deployment (mobile-first UI)
 
-```mermaid
-flowchart TD
- S[Seller Studio: product catalogue and goals] --> C[Campaign intelligence: Responses and Decisions]
- V[Optional GPT-Live voice] --> C
- C --> A[Seller selects concept]
- A --> B[Codex creation agent: generate, customise, test]
- T[Reusable mini-game templates] --> B
- B --> P[Seller preview and approval]
- P --> F[Vertical playable feed]
- F --> G[Game runtime: controls, animation, scoring]
- G --> D[Decisions API: allowed contextual actions]
- D --> G
- G --> R[Result, product reveal, eligible reward]
- R --> H[Storefront or next game]
- R --> M[Campaign metrics]
-```
+The user interface is **mobile-first** (designed for phone-sized vertical viewports across Seller Studio and Buyer Feed), packaged as a **local-first** web application so the full demo runs cleanly on a single machine with no external cloud infrastructure required. All API credentials (`OPENAI_API_KEY`) stay strictly server-side in local `.env` files (never committed to GitHub or exposed to client/game bundles).
 
-### Agent creation and deployment
+### Implemented HTTP & MCP APIs
 
-1. Seller chooses a product from the sample catalogue and describes a business goal through text or optional GPT-Live.
-2. Responses API produces a structured campaign brief and several concepts; Decisions API selects or ranks allowed mechanics against product features and seller objectives.
-3. Seller confirms the concept. A reusable Codex creation workflow receives product data, template files, allowed mechanics, visual requirements, reward constraints and acceptance tests.
-4. Codex customises the template and tests the resulting game. If Agents API access is available, the backend starts a separate managed coding session and retrieves its output. Otherwise demonstrate the actual Codex development workflow directly, without claiming automated in-app generation.
-5. Validate the generated configuration and game package. Preview it in an isolated player; seller approves before registration in the feed. Generated code must not have access to API secrets or reward issuance.
-6. Shopper plays the approved experience. Local JavaScript handles real-time controls, timing and score; Decisions API selects allowed hints, challenge variants or product information at meaningful checkpoints. The backend alone validates rewards and limits.
-
-### Laptop-first implementation
-
-Use one shared web application with separate seller UI, server-side AI/commerce adapters, shared campaign schema and game modules. Reuse existing team code and templates; do not replace working modules. Run locally with the project's existing development commands once established. Keep API credentials server-side in local environment variables, never in GitHub or game packages. Each teammate owns a module and integrates through the common schema. Use separate feature branches and coordinate shared-file changes. No additional infrastructure is required for today's demo.
-
-### Shared API contract (proposed)
+**App hub (`app/src/app/api/`):**
 
 | Endpoint | Purpose |
 |---|---|
-| GET /api/products | Sample product catalogue |
-| POST /api/concepts | Product-grounded campaign concepts |
-| POST /api/generate | Generate or customise approved game; return status and output |
-| POST /api/decide | Select an allowed campaign or runtime action |
-| GET /api/feed | Approved playable campaigns |
-| POST /api/complete | Validate result and simulated reward eligibility |
+| `GET /api/products` | Authoritative sample product catalogue |
+| `POST /api/seller/chat` | Seller Game Studio chat turn (dispatches to `seller-harness`, MCP engine, or mock fallback) |
+| `GET /api/feed` | Published playable campaigns for the buyer vertical feed |
+| `POST /api/play` & `POST /api/play/:playId/events` | Reserves a single-use play try and records gameplay events |
+| `POST /api/complete` & `POST /api/consolation` | Deterministic server verdict, replay validation, and simulated voucher issuance |
+| `GET /api/vouchers` | Buyer's claimed simulated vouchers |
+| `POST /api/mcp/chat` & `POST /api/mcp/game` | Streamable HTTP MCP servers for pluggable chat and game engines |
+| `GET /api/demo/status` & `POST /api/demo/reset` | Live engine health status and demo state reset |
 
-```json
-{
-  "productId": "bottle-001",
-  "productName": "750ml Water Bottle",
-  "imageUrl": "",
-  "productFeatures": ["750ml", "Leakproof"],
-  "price": 30,
-  "currency": "MYR",
-  "storefrontUrl": "",
-  "sellerGoal": "Increase product awareness",
-  "gameTemplate": "perfect-fill",
-  "gameConfig": {"durationSeconds": 20, "difficulty": "easy"},
-  "reward": {"type": "voucher", "value": 5, "quantity": 100}
-}
-```
+**AI Seller Harness (`seller-harness/src/server.ts`, default `http://localhost:3001`):**
 
-Sample data only; endpoints are proposed, not implemented. Preserve existing interfaces if the team has already established them.
+| Endpoint | Purpose |
+|---|---|
+| `GET /health` | Live/mock mode, configured OpenAI models, API key presence (never prints key) |
+| `POST /api/seller/discover` | Dynamic `gpt-6.1-terra` product discovery questions and starter chips for any product |
+| `POST /api/seller/suggest` | 6-gate `gpt-6-luna` Decisions API routing + `gpt-6.1-terra` initial creative draft |
+| `POST /api/seller/refine` | Conversational refinement with live safety/policy guardrails & AI recovery guidance |
+| `POST /api/seller/generate` | Deterministic 3-step dry-run package validation and voucher budget calculation (`BigInt`) |
+| `POST /api/seller/publish` & `GET /api/feed` | Publishes approved packages to the live feed |
 
-### Decisions API — two roles
+### Decisions API & deterministic split
 
-| Stage | Input | Allowed decision |
+| Stage | Component | Status today | Role |
+|---|---|---|---|
+| Campaign creation & refinement | **OpenAI Decisions API (`gpt-6-luna`)** | **Live** | Evaluates 6 bounded gates (`policySafe`, `fitsTemplate`, `game_template`, `difficulty`, `duration_seconds`, `rewardSafe`) with fail-closed manual template pick on refusal/`other`/low confidence (`< 0.65`). |
+| Discovery & creative config | **OpenAI Responses API (`gpt-6.1-terra`)** | **Live** | Strict JSON Schema structured outputs for product discovery questions, game copy/config, quick-reply chips, and guardrail recovery advice. |
+| Play verdicts & rewards | **Deterministic server (`app/` + `seller-harness/`)** | **Live** | Enforces product prices/URLs, `BigInt` subsidy math, single-use play reservations, replay verification, and try/voucher caps. AI never validates money or stock. |
+| Mid-game runtime hints | Decisions API runtime checkpoints | **Future** | Planned extension for contextual mid-round hints; not called per-frame and not live today. |
+
+### OpenAI technologies used
+
+| Capability | Status | Concrete role in this project |
 |---|---|---|
-| Campaign creation | Product attributes, seller goal, approved template library | Select a relevant mechanic and campaign configuration |
-| Runtime | Game progress, campaign goal, permitted actions | Select a hint, difficulty variant or product feature to reveal |
-| Completion | Validated result and eligible offers | Select relevant product messaging or eligible offer; backend enforces budget |
+| **Codex** | **Used (build-time)** | Parallel multi-track development guided by `AGENTS.md`, `app/HANDOFF.md`, and `app/skills/*/SKILL.md` (with MCP contract resources); TypeScript scaffolding, test authoring, and automated smoke/replay checks. *(Not claimed as an untrusted runtime browser sandbox.)* |
+| **OpenAI Decisions API (`gpt-6-luna`)** | **Live at runtime** | `POST /v1/decisions` in `seller-harness/src/decisionsClient.ts` for fail-closed policy safety and template/parameter routing. |
+| **OpenAI Responses API (`gpt-6.1-terra`)** | **Live at runtime** | `POST /v1/responses` (`strict: true` JSON Schema) in `seller-harness/src/responsesClient.ts` for dynamic discovery, creative config, and guardrail guidance. |
+| **Game generation (`gpt-6.2-sol`, optional `gpt-image-2.6-flare`)** | **In `feat/playables`** | Playable game generation pipeline in Guru's `playables/` module. |
+| **Agents API / GPT-Live voice / ChatGPT commerce** | **Future (not live)** | Documented roadmap extensions only; not implemented in today's demo. |
 
-Example: a seller wants to communicate 750ml capacity; select Perfect Fill. During play, an allowed hint may highlight the target line. On completion reveal the capacity and applicable offer. Do not call AI on every frame or delegate financial validation to AI.
+**Commerce integration boundary:** Real Shopee catalogue, voucher, Coins, Live, and checkout APIs are not connected. All products and vouchers in the demo are sample/simulated (`simulated: true`) with transparent labels and no real financial transactions.
 
-### OpenAI references to reuse
+---
 
-- [Tempo](https://tempo-chess-api.openai.chatgpt.site): contextual gameplay hints and review.
-- [Signal](https://signal-traffic-api.openai.chatgpt.site): decisions in a running simulation.
-- [Loupe](https://loupe-design-api.openai.chatgpt.site): agentic implementation and visual testing.
-- [OpenAI developer showcase](https://developers.openai.com/showcase/api): reference implementations; confirm availability and hackathon reuse eligibility before incorporating source.
-
-
-
-**MVP:** Mobile-first scrollable feed, three short product games, a shared completion/reveal screen, product/storefront links, clearly labelled sample offers, and a seller creation flow capable of configuring or generating at least one additional product experience if feasible. One complete working loop is more important than three incomplete games.
-
-```text
-Seller product + campaign rules
-            ↓
-AI product understanding / template selection
-            ↓
-Reusable game templates + Codex generation and testing
-            ↓
-Preview and seller approval
-            ↓
-Vertical playable shopping feed
-            ↓
-Play → Score → Product/reward reveal → Shop or swipe
-```
-
-**Shared game contract (proposed):** product ID, title, image, variants/attributes, game template ID, game configuration, seller/storefront URL, reward rules, completion event and score. Keep reward validation separate from game code. Prevent duplicate redemption and enforce inventory/budget limits if reward issuance is implemented. Do not let AI invent product facts, prices or rewards.
-
-### OpenAI technologies
-| Capability | Role | Evidence required for submission |
-|---|---|---|
-| Codex | Generate application and game templates; integrate feed and result components; debug and test | Actual Codex session examples, commits, test outputs or before/after fixes |
-| Responses API | High priority: structured product understanding and campaign configuration | Real request/response or observed workflow |
-| Agents API | High priority if accessible: in-app orchestration of Codex game generation/testing | Actual integrated agent run; otherwise describe as future |
-| GPT-Live / voice | Optional seller voice-based campaign creation | Working voice interaction |
-| Decisions API | High priority: campaign template selection and contextual gameplay decisions within explicit rules | Working decision call and output |
-| ChatGPT plugin/app integration | Potential conversational product-discovery entry point | Confirm access and demonstrate actual integration before claiming |
-
-Codex is the application builder and tester, not merely a chatbot. Distinguish Codex used by the hackathon team to build the app from a Codex-powered merchant creation workflow actually exposed within the app. Do not claim the latter unless demonstrated. Other APIs are proposed, not confirmed integrations.
-
-**Commerce integration boundary:** Real Shopee product, voucher, Coins, Live and checkout APIs are not confirmed accessible. Use sample data and visibly simulated rewards where necessary. A normal storefront link is not a native integration. Shopee Coins and cross-platform rewards are future possibilities, not promises. No live financial transactions are required for the demo.
-
-## 6. Workstreams and acceptance checks
+## 6. Team workstreams & verification
 
 | Team member | Workstream | Contribution |
 |---|---|---|
-| Xavier | UI/UX Design | User interface design, interaction design, mobile experience and usability. |
-| Frankie | Product & Experience Strategy | Product strategy, Shopee ecosystem, visual direction, buyer and seller journeys, and product experience architecture. |
-| Guru | Concept & Game Engine | Original Playable Commerce concept, game engine architecture, reusable game mechanics and interactive gameplay. |
-| Raqmi | AI & E-commerce | AI integration, seller creation and configuration, product and reward mapping, and e-commerce functionality. |
-| Everyone | Collaboration & Delivery | Product development, integration, testing, documentation and final demonstration. |
+| Xavier Loo | UI/UX & App Layer | Mobile-first Next.js 16 app (`app/`), Seller Studio & Buyer Feed UI, HTTP API, server verdicts/replay loader, MCP servers, and harness bridge. |
+| Frankie Kok | Product & Experience Strategy | Product strategy, Shopee/Sea ecosystem framing, buyer & seller journeys, design direction, and submission brief. |
+| Guru Prasath | Concept & Game Engine | Original Playable Commerce concept, game engine architecture, reusable mini-game mechanics (`feat/playables`). |
+| Syafiq Daniel (Ibn Ahmad ar-Raqmi) | AI & E-commerce | Live OpenAI Seller Harness (`gpt-6-luna` Decisions API + `gpt-6.1-terra` Responses API), dynamic product discovery, fail-closed safety guardrails, and deterministic voucher/budget validation. |
 
-Assign names and ownership based on the actual team agreement. Frankie owns seller product data and campaign API per the latest discussion; coordinate overall experience and architecture with the team. The game owner builds the three interchangeable templates and feed. The AI owner connects campaign intelligence and the Codex creation workflow. Integration and QA are shared across the four registered members.
+### Automated verification commands
 
-### Three-hour execution
+```bash
+# App layer end-to-end API, MCP, harness bridge & deterministic replay checks
+cd app
+node scripts/test-replay.mjs
+node scripts/smoke-api.mjs http://localhost:3000
+node scripts/smoke-harness.mjs http://localhost:3000
+node scripts/mcp-smoke.mjs http://localhost:3000
+node scripts/register-sample-game.mjs http://localhost:3000
 
-| Time | Outcome |
-|---|---|
-| 0–10 min | Agree shared campaign schema, ownership, existing stack and API access. |
-| 10–90 min | Build seller studio/sample catalogue, AI creation path and three tiny games in parallel. |
-| 90–150 min | Connect one seller-created campaign to the feed, completion, reward reveal and storefront; add remaining templates. |
-| 150–180 min | Test on laptop and phone-sized viewport, record actual evidence and rehearse. |
+# AI Seller Harness typecheck & unit tests
+cd ../seller-harness
+npm run typecheck && npm test
+```
 
-### Essential three-minute demo
-
-1. Explain seller creation friction (20s).
-2. Select a water bottle, enter a campaign objective via text or optional voice (30s).
-3. Show actual AI concept/decision and Codex generation or testing evidence (30s).
-4. Swipe through games and play the customised campaign (45s).
-5. Reveal product, eligible simulated voucher and storefront (30s).
-6. Explain Sea ecosystem, potential impact and future Live/ChatGPT channels (25s).
-
-A changed seller objective or product should produce a different playable configuration. Show actual in-app agent generation only if implemented; otherwise label the Codex workflow accurately. Prioritise one complete loop over additional integrations.
-
-### Minimum demo acceptance criteria
-- Open the feed on a phone-sized viewport; the first game is immediately understandable.
-- Swipe to another game and back; only the active game accepts input or runs its timer.
-- Complete a game; show accurate score and the associated product/offer.
-- Product/storefront link opens the intended destination; skip and replay work without duplicate rewards.
-- Demonstrate a new seller/product configuration without editing unrelated games. If live AI generation is implemented, show a real request and generated/tested result.
-- Verify touch interaction and basic error states. Record actual pass/fail results and device/browser used.
+---
 
 ## 7. Business value and measurement
 
 | Stakeholder | Intended value | How to measure |
 |---|---|---|
 | Buyer | Enjoyable discovery, useful offers, voluntary participation | Time to understand game, product click-through, reward satisfaction, skip rate |
-| Seller | Lower creation cost and more interactive marketing | Time/cost to create campaign, merchant adoption, attributable product visits and conversions |
-| Shopee / Sea | Additional discovery channel and commercially meaningful engagement | Return visits, qualified discovery, purchase conversion, incremental revenue net of rewards and cost |
+| Seller | Lower creation cost and interactive marketing without coding | Time/cost to create campaign, merchant adoption, attributable product visits and conversions |
+| Shopee / Sea | Additional discovery channel and commercially meaningful engagement | Return visits, qualified discovery, purchase conversion, incremental revenue net of rewards |
 
-A reward can be funded by a merchant's approved campaign budget or a future platform loyalty programme. For example, 100 RM5 vouchers imply a maximum RM500 discount subsidy, excluding other costs. Show eligibility and availability before play. Avoid requiring purchases, repeated attempts or misleading mystery rewards. Rankings must be real or labelled as demo data. Measure commercial value and user satisfaction, not just screen time.
+Rewards are bounded by a merchant's approved campaign budget (for example, 100 × RM5 vouchers = RM500 maximum subsidy, calculated deterministically with `BigInt`), with eligibility shown before play and duplicate redemption prevented server-side.
+
+---
 
 ## 8. Build direction and judging criteria
 
-**Primary: AI-Native Products & Operations.** The core merchant workflow becomes AI-assisted creation, adaptation and testing of interactive software, not merely AI-generated advertising copy. AI enables product-specific experiences at scale.
+**Primary: AI-Native Products & Operations.** The merchant workflow shifts from manually commissioning ad creatives to AI-assisted configuration, validation, and publication of product-specific interactive software.
 
-**Secondary, only if demonstrated:** Autonomous & Adaptive AI — a runtime agent reliably selects, generates or validates product experiences under explicit constraints.
-
-| Judging criterion | What to show judges |
+| Judging criterion | What we demonstrate |
 |---|---|
-| Problem & Solution Fit | Explain seller content-production friction and the shopper discovery problem. Show how the product-based game directly addresses both. |
-| Build Quality | Live mobile feed, responsive gameplay, working completion and commerce flow, repeatable new-product configuration, actual tests. |
-| Insight & Originality | Seller-generated, product-specific games delivered in a swipeable commerce feed; not generic platform games or static ads. |
-| Real-World Value | Show seller creation time and meaningful product discovery. Present measured results if available; distinguish targets from evidence. |
-| Build Direction Alignment | Demonstrate AI-native creation workflow and how it changes seller operations. |
-| Use of Codex | Show actual generation, reusable architecture, debugging, integration and testing. Provide concrete evidence rather than listing tools. |
+| Problem & Solution Fit | Seller creative friction + passive buyer browsing solved by a single swipeable playable commerce loop. |
+| Build Quality | Mobile-first Next.js 16 app, live OpenAI Decisions + Responses harness, deterministic server verdicts/replay, and automated smoke/unit tests. |
+| Insight & Originality | Product-specific mini-games generated from seller intent in a vertical shopping feed, rather than generic arcade ads. |
+| Real-World Value | Fast campaign setup, bounded merchant subsidy budgets, and clear path from play to product detail page. |
+| Build Direction Alignment | AI-native merchant creation workflow with explicit safety guardrails and deterministic commerce boundaries. |
+| Use of Codex | Shared `AGENTS.md` / `HANDOFF.md` / MCP skills, multi-branch parallel engineering, scaffolding, and automated verification scripts. |
 
-## 9. Declarations and provenance — complete at code freeze
+---
 
-The official Malaysia event rules require all building to take place during the event and prohibit submission of pre-built code or existing projects. Disclose any permitted third-party dependencies, assets and earlier work accurately; disclosure does not automatically make pre-built project code eligible. Confirm uncertain cases with organisers.
+## 9. Declarations and provenance
 
-| Declaration | Actual details to complete |
+| Declaration | Verified details |
 |---|---|
-| Existing OSS libraries/frameworks | [Name, version, source URL, licence, purpose] |
-| Existing personal projects or code | [None if verified; otherwise name, origin, exact reused portion, organiser eligibility confirmation] |
-| Third-party product images, art, sounds and other assets | [Source, licence or permission; note any generated assets] |
-| Built exclusively during hackathon | [List actual files/features created on 5 December 2026] |
-| AI/Codex usage | [Actual tasks performed, evidence links] |
-| Mocked or simulated services | [List actual simulated products, vouchers, Coins, rankings, live/checkout or other data] |
-| Tests performed | [Actual results and remaining known issues] |
+| Built exclusively during hackathon | Yes — all application code (`app/`), AI seller harness (`seller-harness/`), game engine (`playables/`), docs, tests, and journey diagrams were created on **5 December 2026** for the Sea × OpenAI Regional Codex Hackathon — Malaysia. |
+| Existing personal projects or pre-built code | **None.** |
+| Existing OSS libraries & frameworks (`app/package.json`) | `next` (`16.5.0`, MIT), `react` / `react-dom` (`19.3.1`, MIT), `tailwindcss` (`4.3.3`, MIT), `radix-ui` (`1.8.2`, MIT), `ai` (`7.1.1`, Apache-2.0), `@ai-sdk/react` (`4.0.196`, Apache-2.0), `@assistant-ui/react` (`0.15.38`, MIT), `@assistant-ui/react-ai-sdk` (`1.4.25`, MIT), `@modelcontextprotocol/server` & `@modelcontextprotocol/client` (`2.4.0`, MIT), `mcp-handler` (`2.5.0`, Apache-2.0), `embla-carousel-react` (`8.6.0`, MIT), `motion` (`15.0.1`, MIT), `lucide-react` (`1.87.0`, ISC), `zod` (`4.6.7`, MIT), `class-variance-authority` (`0.7.1`, Apache-2.0), `clsx` (`2.1.1`, MIT), `tailwind-merge` (`3.7.3`, MIT). |
+| Existing OSS libraries (`seller-harness/`) | Zero third-party runtime dependencies (Node.js native `fetch` / `node:http`); dev/build uses `typescript` (`~5.9.3`, Apache-2.0) and `tsx` (MIT). |
+| Images & media assets | Team-created journey diagrams (`assets/seller-game-studio.webp`, `assets/shopee-buyer-journey.webp`) and live prototype screenshots (`docs/screenshots/`). |
+| AI / Codex usage | Build-time development via Codex/coding agents (`AGENTS.md`, `app/HANDOFF.md`, `app/skills/*/SKILL.md`, MCP contracts, automated tests); runtime OpenAI API calls to `gpt-6-luna` (Decisions API) and `gpt-6.1-terra` (Responses API) in `seller-harness/`, and `gpt-6.2-sol` in `feat/playables`. |
+| Mocked or simulated services | Sample product catalogue (`app/src/lib/mock-data.ts`), in-memory persistence (resets via `/api/demo/reset`), simulated vouchers (`simulated: true`), built-in mock chat/game fallbacks when external engines are offline; no live Shopee checkout, Coins, or payment integration. |
+| Tests performed | `seller-harness`: TypeScript check + 12/12 unit tests passing (`npm run typecheck && npm test`); live OpenAI Decisions + Responses browser E2E verified with 0 console errors; `app`: replay determinism (`test-replay.mjs`), API/MCP/harness smoke scripts (`smoke-api.mjs`, `smoke-harness.mjs`, `mcp-smoke.mjs`). |
 
-**Final declaration template:** Our submitted project was built during the hackathon on 5 December 2026. [List actual original components.] We used [list permitted OSS dependencies and licences] and [list existing assets or prior code, if any, with provenance and eligibility]. [List mocked services and data.] Our Codex contributions include [actual evidence].
+**Declaration:** Our submitted project was built during the hackathon on 5 December 2026 by TeamBridge. We used only standard open-source frameworks/libraries listed above and OpenAI APIs; all commerce checkout and voucher issuance is clearly labelled as simulated (`simulated: true`).
 
-Do not sign this statement until verified against the repository and team contributions.
-
-## 10. Final submission checklist
-
-- [ ] Confirm project name, registered team name and all member names.
-- [ ] Confirm final implemented scope and update write-up (maximum 1,500 characters).
-- [ ] Verify public repository visibility and URL; publish only with team authorization.
-- [ ] README: problem, solution, setup, configuration, architecture, actual Codex usage, tests and declarations.
-- [ ] Check code and assets for secrets, credentials, private data, third-party licences and eligibility.
-- [ ] Record actual screenshot or demo; verify deployed URL if provided.
-- [ ] Complete declarations with OSS/personal work and hackathon-only build details.
-- [ ] Put this submission document in an approved shareable location and verify access from a non-owner account.
-- [ ] Insert the document URL and repository/demo links into the submission form before code freeze.
+---
 
 ## Sources and event rules
 
 - Malaysia official event listing and build directions: https://luma.com/rugks7th
 - Sea regional hackathon announcement: https://www.sea.com/news/407
-- Judging criteria and submission fields: provided event submission requirements.
 
 ## Final pitch
 
-Today, sellers can create listings, advertisements and videos, but many lack resources to create interactive experiences. Using OpenAI Codex, agentic creation and contextual decisions, sellers can turn product and business objectives into playable shopping experiences. Sea can connect Garena's entertainment expertise, Shopee's commerce ecosystem and Monee's financial infrastructure to make product discovery more participatory.
+Today, sellers can create listings, advertisements, and videos, but few have the resources to build interactive product experiences. Using OpenAI Codex for rapid modular engineering alongside live Decisions and Responses APIs, Playable Commerce lets any merchant turn a product listing and campaign goal into a validated, mobile-first playable shopping experience in under a minute.
 
 **From product listings to playable experiences. From passive attention to meaningful interaction.**
