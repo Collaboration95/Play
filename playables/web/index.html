@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#141414">
+<meta name="theme-color" content="#ee4d2d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,59 +13,105 @@
 <link rel="icon" href="/img/icon-shop-512.png">
 <title>Play</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@500;600&family=Baloo+2:wght@700;800&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="/ui.css">
 <link rel="stylesheet" href="/shop.css">
 </head>
 <body class="shop">
 <div class="frame" id="app">
   <main class="stage">
-    <!-- 1. HOME -->
+    <!-- HOME -->
     <section class="screen" id="s-home">
-      <header class="bar">
-        <span class="wordmark">Play</span>
-        <label class="search grow">
+      <header class="sh-head">
+        <label class="sh-search">
           <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-          <input id="q" type="search" placeholder="Search Play" autocomplete="off">
+          <input id="q" type="search" placeholder="Search products" autocomplete="off">
+          <svg class="cam" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
         </label>
-        <button class="icon-btn bag" data-cart aria-label="Cart"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg><i class="badge" hidden></i></button>
+        <button class="sh-ic bag" data-cart aria-label="Cart"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h10.2L20 7H6.3"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg><i class="badge" hidden></i></button>
+        <button class="sh-ic" data-soon aria-label="Chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg></button>
       </header>
-      <div class="screen-body">
-        <a class="play-card card raised" href="#play">
-          <div class="grow">
-            <div class="label">Play</div>
-            <div class="pc-title">Play a product. Win its voucher.</div>
+      <div class="screen-body home-body" id="home-body">
+        <div class="hero" id="hero">
+          <div class="hero-track" id="hero-track">
+            <a class="banner b0" href="#play"><div><small>New · Play</small><b>Play a game,<br>win a voucher</b><span>20-second games on real products</span></div><i class="b0-btn">Play ▸</i></a>
+            <div class="banner b1"><div><small>12.12 Birthday Sale</small><b>Up to 90% off</b><span>Starts midnight · free shipping</span></div><i>12.12</i></div>
+            <div class="banner b2"><div><small>Every day</small><b>Free shipping</b><span>On orders above RM15</span></div><i>RM0</i></div>
+            <div class="banner b3"><div><small>Coins cashback</small><b>Earn 15% back</b><span>On selected shops this week</span></div><i>15%</i></div>
           </div>
-          <span class="pc-go"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></span>
-        </a>
-        <div class="label section">For you</div>
+          <div class="dots" id="dots"><i class="on"></i><i></i><i></i><i></i></div>
+        </div>
+
+        <div class="wallet card-w">
+          <div class="w-item"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M16 12.5h.01M3 10h18"/></svg><div><b>Pay</b><span>RM0.00</span></div></div>
+          <div class="w-item"><i class="coin"></i><div><b id="w-coins">0 Coins</b><span>Earn more</span></div></div>
+          <div class="w-item"><svg viewBox="0 0 24 24"><path d="M4 8a2 2 0 002-2h12a2 2 0 002 2v2a2 2 0 000 4v2a2 2 0 00-2 2H6a2 2 0 00-2-2v-2a2 2 0 000-4z"/></svg><div><b id="w-vouchers">Vouchers</b><span>Claim now</span></div></div>
+        </div>
+
+        <div class="cats card-w" id="cats"></div>
+
+        <section class="flash card-w">
+          <div class="fl-head"><b>FLASH DEALS</b><span class="fl-clock num" id="fl-clock">02:14:09</span><a data-soon>See all ›</a></div>
+          <div class="fl-row" id="flash"></div>
+        </section>
+
+        <div class="dd-title">DAILY DISCOVER</div>
         <div class="grid" id="grid"></div>
-        <p class="empty-q muted" id="empty-q" hidden>Nothing matches that.</p>
+        <p class="empty-q" id="empty-q" hidden>Nothing matches that.</p>
       </div>
     </section>
 
-    <!-- 2. PLAY -->
+    <!-- MALL -->
+    <section class="screen" id="s-mall" hidden>
+      <header class="plain-head"><b>Mall</b><span>100% authentic · 15-day returns</span></header>
+      <div class="screen-body"><div class="grid" id="mall-grid"></div></div>
+    </section>
+
+    <!-- PLAY (TikTok-style feed, games start on their own) -->
     <section class="screen dark" id="s-play" hidden>
       <div class="feed" id="feed"></div>
+      <div class="play-top"><b>Play</b><span>Swipe up for the next game</span></div>
       <button class="new-pill" id="new-pill" hidden>New game ↑</button>
       <div class="ec" id="endcard" hidden></div>
     </section>
 
-    <!-- 3. PRODUCT -->
+    <!-- NOTIFICATIONS -->
+    <section class="screen" id="s-inbox" hidden>
+      <header class="plain-head"><b>Notifications</b></header>
+      <div class="screen-body" id="inbox"></div>
+    </section>
+
+    <!-- ME -->
+    <section class="screen" id="s-me" hidden>
+      <div class="me-head"><div class="me-av">🙂</div><div><b id="me-name"></b><span>Member since 2026</span></div></div>
+      <div class="screen-body">
+        <div class="me-stats card-w"><div><b id="me-coins">0</b><span>Coins</span></div><div><b id="me-vouchers">0</b><span>Vouchers</span></div><div><b id="me-cart">0</b><span>In cart</span></div></div>
+        <div class="me-list card-w">
+          <button data-cart>My cart<span>›</span></button>
+          <button data-soon>My purchases<span>›</span></button>
+          <button data-soon>Recently viewed<span>›</span></button>
+          <button data-soon>Account settings<span>›</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRODUCT -->
     <section class="screen" id="s-product" hidden>
-      <header class="bar">
-        <button class="icon-btn" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-        <span class="grow"></span>
-        <button class="icon-btn bag" data-cart aria-label="Cart"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg><i class="badge" hidden></i></button>
+      <header class="pp-top">
+        <button class="pp-round" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="pp-round bag" data-cart aria-label="Cart"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h10.2L20 7H6.3"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg><i class="badge" hidden></i></button>
       </header>
       <div class="screen-body" id="pp"></div>
-      <footer class="pp-bar"><button class="btn btn-primary btn-block" id="pp-add">Add to cart</button></footer>
+      <footer class="pp-bar"><button class="pp-cart" id="pp-add">Add to cart</button><button class="pp-buy" id="pp-buy">Buy now</button></footer>
     </section>
   </main>
 
   <nav class="tabbar" id="tabbar">
-    <a href="#" class="tab-home" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-5.5h-5V20H4z"/></svg><span>Home</span></a>
-    <a href="#play" class="tab-play" data-tab="play"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><span>Play</span></a>
+    <a href="#" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-5.5h-5V20H4z"/></svg><span>Home</span></a>
+    <a href="#mall" data-tab="mall"><svg viewBox="0 0 24 24"><path d="M4 9l1.5-5h13L20 9M4 9h16v11H4zM4 9a2.7 2.7 0 005.3 0 2.7 2.7 0 005.4 0 2.7 2.7 0 005.3 0"/></svg><span>Mall</span></a>
+    <a href="#play" data-tab="play" class="tab-play"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="5"/><path d="M10 8.5l5.5 3.5-5.5 3.5z" class="fill"/></svg><span>Play</span><i class="win-badge">Win</i></a>
+    <a href="#inbox" data-tab="inbox"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20.5a2 2 0 004 0"/></svg><span>Notifications</span><i class="dot-badge"></i></a>
+    <a href="#me" data-tab="me"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6.5 8-6.5s7 2 8 6.5"/></svg><span>Me</span></a>
   </nav>
 
   <div class="scrim" id="scrim" hidden></div>

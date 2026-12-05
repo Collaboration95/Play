@@ -39,12 +39,13 @@
   // ---------- audio ----------
   let ac = null, master = null, musicGain = null, musicTimer = null, step = 0, nextTime = 0;
   function audioInit() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    if (ac) { if (ac.state === 'suspended') ac.resume(); if (phase === 'play' && !musicTimer) musicStart(game?.meta?.music); return; }
     try {
       ac = new (window.AudioContext || window.webkitAudioContext)();
       master = ac.createGain(); master.gain.value = 0.55; master.connect(ac.destination);
       musicGain = ac.createGain(); musicGain.gain.value = 0.32; musicGain.connect(master);
     } catch { ac = null; }
+    if (ac && phase === 'play') musicStart(game?.meta?.music);
   }
   function tone(freq, dur, { type = 'square', vol = 0.3, slide = 0, at = 0, dest } = {}) {
     if (!ac) return;
@@ -261,6 +262,7 @@
   });
   const up = e => {
     if (!pointer.down) return; const p = toLocal(e); pointer.down = false; pointer.justUp = true; pointer.x = p.x; pointer.y = p.y;
+    if (phase === 'count') { const dy = p.y - pointer.startY; if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(p.x - pointer.startX)) post('swipe', { dir: dy < 0 ? 1 : -1 }); return; }
     if (phase === 'ready' || phase === 'over') { // outside a round: vertical swipe scrolls the feed, tap starts
       if (pointer.downPhase !== phase || (phase === 'over' && performance.now() - overAt < 1200)) return;
       const dx = p.x - pointer.startX, dy = p.y - pointer.startY;

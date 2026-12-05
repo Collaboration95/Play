@@ -6,16 +6,17 @@ Where it disagrees with `SPEC.md`, this file wins.
 ## The pitch in one line
 A boring product becomes a 20-second game. You play it, and the payoff is the real product revealed like opening a mystery box.
 
-## Demo (v2, 13:30): two apps, three screens each
+## Demo (v3): Studio creates the game first, then the phone plays it
 **Setup:** the MacBook browser runs **Seller Studio** at `https://playables.18-139-127-128.sslip.io/studio` (screen share). The iPhone runs **Play** from the home screen (Safari → Share → Add to Home Screen on `/`), mirrored. Both use one server; a publish reaches the phone in under a second. Before going on stage, run `curl -XPOST <url>/api/demo-reset` to clear rehearsal games.
 
 | Time | Device | What happens |
 |---|---|---|
 | 0:00–0:40 | Slides | The problem: small sellers' listings get scrolled past; Shopee's games hold attention but sell nothing in particular. |
-| 0:40–1:40 | iPhone, Play | Home → **Play** tab → swipe the feed → play the sponge or raincloud game (20 s) → **mystery box opens to the real product** → voucher → "You're #6 of 230" → **See product** (voucher applied) → Add to cart. |
-| 1:40–3:30 | MacBook, Studio | Dashboard, "Welcome back, Aiman" → cap row **⋯ → Create a game** → in the chat, **tap the mic and say the idea** (GPT Realtime transcribes live) → the Studio replies with what it kept and the twist it added → build steps (designing → writing → testing on a virtual phone) → **playable preview in the chat** → optional "make it faster" → **Publish to Play**. |
-| 3:30–4:30 | iPhone + judge | The new game shows up at the top of the phone's feed ("New game ↑"). The judge scans the QR code on the Studio's publish screen and plays; the play appears live in the Studio's stats. |
+| 0:40–2:40 | MacBook, Studio | Dashboard, "Welcome back, Aiman" → **Create a game for this product** (cap) → **tap the mic and say the idea**, or tap an idea chip (sends on one tap) → build steps (reading the listing → designing → writing → testing on a virtual phone) → **play it right in the chat** → **Publish to Play** on the card → live screen: plays / best / vouchers and a QR code. |
+| 2:40–4:30 | iPhone, Play + judge | Home → orange **"Play a game, win a voucher"** banner (or the **Play** tab) → the new game is at the top of the feed with **"New game ↑"** → play (20 s) → **mystery box opens to the real product** → voucher → **See product** → Add to cart. The judge can scan the Studio's QR and play; plays show up live in the Studio stats. |
 | 4:30–6:00 | Slides | How it works: game director prompt → code → headless test and repair → publish. Track 2, plus how we used Codex. |
+
+**Fallbacks:** keep a finished build open in a spare Studio tab in case a live build stalls; if the mic fails, tap an idea chip; open the Studio on the public URL (a localhost Studio still points its QR at the public URL).
 
 ## Products (to make random things interesting)
 Use boring products, so the game is where the surprise comes from.

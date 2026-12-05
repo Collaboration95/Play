@@ -1,10 +1,10 @@
-// Seller Studio: 1 Dashboard -> (⋯ Create a game) -> 2 Game chat (text or voice) -> 3 Preview + publish (live stats).
+// Seller Studio: 1 Dashboard -> (⋯ Create a game) -> 2 Game chat (text or voice, Publish to Play on the card) -> 3 Live screen (stats + QR).
 const $ = s => document.querySelector(s);
 const rm = n => 'RM' + Number(n).toFixed(2);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const SPARK = '<svg viewBox="0 0 10 10"><path d="M5 .8 6 4l3.2 1L6 6 5 9.2 4 6 .8 5 4 4z"/></svg>';
 const IDEAS = {
-  'cap-white': ['People in coloured shirts walk past. Throw the matching cap on their heads.', 'It\'s so sunny everyone is squinting. Save them with caps.'],
+  'cap-white': ['A gust of wind blows everyone\'s caps off. Catch them before they hit the ground.', 'It\'s so sunny everyone is squinting. Save them with caps.'],
   'raincoat-yellow': ['You\'re a rain cloud chasing the one guy without a raincoat.', 'Delivery riders ride into a storm. Toss them raincoats.'],
   'sponge-green': ['Greasy pans keep coming. Scrub them sparkling.'],
   'bottle-teal': ['Catch ice cubes in the bottle before the sun melts them.'],
@@ -85,7 +85,7 @@ function openChat(id) {
     <div class="chips">${ideas.map(i => `<button type="button" data-idea="${esc(i)}">${esc(i)}</button>`).join('')}</div>`);
   setTimeout(() => $('#input').focus(), 300);
 }
-document.addEventListener('click', e => { const c = e.target.closest('[data-idea]'); if (c) { $('#input').value = c.dataset.idea; autosize(); $('#input').focus(); } });
+document.addEventListener('click', e => { const c = e.target.closest('[data-idea]'); if (c && !job && !building) { $('#input').value = c.dataset.idea; autosize(); $('#composer').requestSubmit(); } });
 const autosize = () => { const t = $('#input'); t.style.height = 'auto'; t.style.height = Math.min(120, t.scrollHeight) + 'px'; };
 $('#input').addEventListener('input', autosize);
 $('#input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#composer').requestSubmit(); } });
@@ -104,7 +104,8 @@ let buildEl = null, buildT0 = 0, building = false;
 async function build(prompt, fromDraft) {
   buildT0 = Date.now();
   buildEl = aiMsg(`<p class="reply muted">${fromDraft ? 'Got it, updating the game…' : 'Nice. Shaping that into a game…'}</p><div class="build card"><div class="b-h"><span class="label">Building</span><span class="label num" data-clock>0s</span></div><ol></ol></div>`);
-  addStep('run', fromDraft ? 'Rewriting with your change' : 'Reading your listing: photo, colours, variants');
+  if (fromDraft) addStep('run', 'Rewriting with your change');
+  else { addStep('run', 'Reading your listing'); showListing(); }
   $('#send').disabled = true;
   try {
     const r = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ productId: product.id, prompt, fromDraft }) }).then(r => r.json());
@@ -113,6 +114,22 @@ async function build(prompt, fromDraft) {
   } catch (err) { addStep('bad', String(err.message || err)); $('#send').disabled = false; building = false; }
 }
 setInterval(() => { const c = buildEl?.querySelector('[data-clock]'); if (c && job) c.textContent = Math.round((Date.now() - buildT0) / 1000) + 's'; }, 500);
+// Show the listing data the game is built from, so the room sees the real product details being loaded.
+function showListing() {
+  const p = product;
+  const sw = (p.variants?.length ? p.variants : [{ name: 'Main', color: p.color }, { name: 'Accent', color: p.accent }]);
+  const box = document.createElement('div'); box.className = 'listing-load';
+  box.innerHTML = `<img src="${esc(p.photo)}" alt=""><div class="ll-body">
+    <div class="ll-title">${esc(p.title)}</div>
+    <div class="ll-rows">
+      <div class="ll-row" style="--d:.15s"><span class="k">Price</span><span class="v num">${rm(p.price)} · ${esc(p.sold)} sold</span></div>
+      <div class="ll-row" style="--d:.45s"><span class="k">${p.variants?.length ? sw.length + ' colours' : 'Colours'}</span><span class="v">${sw.map(v => `<i class="sw" title="${esc(v.name)}" style="background:${esc(v.color)}"></i>`).join('')}</span></div>
+      ${p.logoText ? `<div class="ll-row" style="--d:.75s"><span class="k">Logo</span><span class="v"><b class="logo" style="background:${esc(p.accent)}">${esc(p.logoText)}</b> embroidered, ${esc(p.accent)}</span></div>` : ''}
+      <div class="ll-row" style="--d:1.05s"><span class="k">Notes</span><span class="v">${esc(p.blurb)}</span></div>
+    </div></div>`;
+  buildEl.querySelector('.build').insertBefore(box, buildEl.querySelector('.build ol'));
+  scrollChat();
+}
 function addStep(cls, text) {
   const ol = buildEl.querySelector('ol');
   ol.querySelectorAll('li.run').forEach(li => { li.className = 'ok'; li.querySelector('.ic').textContent = '✓'; });
@@ -135,13 +152,13 @@ function onGen({ id, step: s }) {
     job = null; building = false; published = null; draft = s.draftId; draftMeta = s.meta; $('#send').disabled = false; $('#input').placeholder = 'Ask for a change…';
     buildEl.querySelector('.b-h .label').textContent = 'Built';
     const card = aiMsg(`<div class="gamecard card"><div class="gc-frame"><iframe src="/play/draft/${draft}" sandbox="allow-scripts" allow="autoplay" title="preview"></iframe></div>
-      <div class="gc-foot"><b>${esc(s.meta.title)}</b><button class="btn btn-primary" data-preview>Preview &amp; publish</button></div></div>
+      <div class="gc-foot"><b>${esc(s.meta.title)}</b><button class="btn btn-primary" data-publish>Publish to Play</button></div><p class="pub-err" hidden></p></div>
       <p class="muted small" style="margin-top:8px">Tap to play it. Want changes? Just say so, like "make it faster" or "add more people".</p>`);
     card.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }
   if (s.kind === 'error') { job = null; building = false; $('#send').disabled = false; addStep('bad', 'Something went wrong: ' + s.text); }
 }
-document.addEventListener('click', e => { if (e.target.closest('[data-preview]')) openPublish(); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-publish]'); if (b) publish(b); });
 
 // ---------- voice (GPT Realtime, transcription only) ----------
 const voice = { on: false, pc: null, stream: null, base: '' };
@@ -175,35 +192,36 @@ function stopVoice() {
 }
 $('#mic').onclick = () => (voice.on ? stopVoice() : startVoice());
 
-// ---------- 3. preview + publish ----------
-function openPublish() {
-  if (!draft) return;
+// ---------- 3. publish (from the chat card) -> live screen ----------
+// QR must work for a phone in the room, so a localhost Studio points it at the public URL instead.
+const PUBLIC = 'https://playables.18-139-127-128.sslip.io';
+const qrOrigin = () => (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? PUBLIC : location.origin);
+function showLive() {
   show('s-pub');
   $('#pub-title').textContent = draftMeta.title;
   $('#pub-label').textContent = product.title;
-  $('#pub-tag').textContent = published ? 'Live' : 'Draft'; $('#pub-tag').className = published ? 'tag good' : 'tag';
-  $('#device').innerHTML = `<iframe src="${published ? '/play/' + published.slug : '/play/draft/' + draft}" sandbox="allow-scripts" allow="autoplay" title="game"></iframe>`;
-  $('#pub-pre').hidden = !!published; $('#pub-live').hidden = !published;
+  $('#device').innerHTML = `<iframe src="/play/${published.slug}" sandbox="allow-scripts" allow="autoplay" title="game"></iframe>`;
 }
-$('#publish').onclick = async () => {
-  if ($('#publish').disabled) return;
-  $('#publish').disabled = true; $('#publish').textContent = 'Publishing…';
+async function publish(btn) {
+  if (!draft || btn.disabled) return;
+  if (published) return showLive();
+  const err = btn.closest('.gamecard').querySelector('.pub-err');
+  btn.disabled = true; btn.textContent = 'Publishing…'; err.hidden = true;
   let item;
   try {
     const r = await fetch('/api/publish', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ draftId: draft }) });
-    item = await r.json(); if (!r.ok || !item.slug) throw new Error(item.error || 'publish failed');
-  } catch (err) { $('#publish').disabled = false; $('#publish').textContent = 'Publish to Play'; toast('Publish failed: ' + (err.message || err)); return; }
+    item = await r.json().catch(() => ({})); if (!r.ok || !item.slug) throw new Error(item.error || 'publish failed (' + r.status + ')');
+  } catch (e) { btn.disabled = false; btn.textContent = 'Try again'; err.textContent = 'Couldn\'t publish: ' + (e.message || e) + '. Tap to try again.'; err.hidden = false; return; }
   published = item; stats = { plays: 0, best: 0, v: 0 };
-  $('#publish').disabled = false; $('#publish').textContent = 'Publish to Play';
-  $('#pub-tag').textContent = 'Live'; $('#pub-tag').className = 'tag good';
-  $('#pub-pre').hidden = true; $('#pub-live').hidden = false;
+  btn.disabled = false; btn.textContent = 'View live';
   $('#st-plays').textContent = '0'; $('#st-best').textContent = '–'; $('#st-v').textContent = '0';
   $('#feed-log').innerHTML = '<div class="muted small">Plays from shoppers appear here live.</div>';
-  const url = `${location.origin}/#play/${item.slug}`;
+  const url = `${qrOrigin()}/#play/${item.slug}`;
   try { const q = qrcode(0, 'M'); q.addData(url); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 3, margin: 0, scalable: true }); } catch {}
+  showLive();
   toast('Live: it\'s at the top of the Play feed');
   feed.unshift({ ...item, generated: true });
-};
+}
 $('#done').onclick = () => { show('s-dash'); renderDash(); const row = document.querySelector(`[data-row="${product.id}"]`); row?.classList.add('flash'); row?.scrollIntoView({ block: 'center' }); };
 
 // ---------- live events ----------

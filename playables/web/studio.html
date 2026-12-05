@@ -56,22 +56,17 @@
     </form>
   </section>
 
-  <!-- 3. PREVIEW + PUBLISH -->
+  <!-- 3. LIVE (after Publish to Play on the chat card) -->
   <section class="screen" id="s-pub" hidden>
     <header class="bar line">
       <button class="icon-btn" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <div class="grow"><div class="label" id="pub-label">Preview</div><div class="chat-title" id="pub-title"></div></div>
-      <span class="tag" id="pub-tag">Draft</span>
+      <div class="grow"><div class="label" id="pub-label">Live</div><div class="chat-title" id="pub-title"></div></div>
+      <span class="tag good">Live</span>
     </header>
     <div class="screen-body pub-body">
       <div class="device" id="device"></div>
       <div class="pub-side">
-        <div id="pub-pre">
-          <p class="muted small">Play it first. When it feels right, publish it. It goes to the top of every shopper's Play feed, linked to this product.</p>
-          <button class="btn btn-primary btn-block" id="publish">Publish to Play</button>
-          <button class="btn btn-block ghost" data-back>Keep editing</button>
-        </div>
-        <div id="pub-live" hidden>
+        <div id="pub-live">
           <div class="live-head"><span class="pulse"></span>Live in the Play feed</div>
           <div class="stats">
             <div><div class="label">Plays</div><div class="stat num" id="st-plays">0</div></div>
