@@ -21,15 +21,16 @@ export function validParams(template: GameTemplate, params: unknown) {
 
 export function preset(product: ProductItem, template: GameTemplate, seconds: number): Creative {
   const capacity = product.productFeatures.join(' ').match(/(\d+(?:\.\d+)?)\s*ml\b/i)
-  const mechanics = {
+  const catalog: Record<GameTemplate, { cue: string; action: string; params: Creative["templateParams"] }> = {
     'perfect-fill': { cue: 'Tap at the fill line', action: 'Tap to stop the fill at ' + (capacity ? capacity[1] + 'ml.' : '75%.'),
       params: { targetValue: capacity ? Number(capacity[1]) : 75, targetUnit: capacity ? 'ml' : '%', tolerancePct: 5 } },
     'cap-toss': { cue: 'Tap to toss the cap', action: 'Tap to toss the item onto the matching character.', params: { targetSpeed: 1, rounds: 3 } },
     'case-match': { cue: 'Tap the matching item', action: 'Tap the compatible item before it drops.', params: { dropSpeed: 1, decoyCount: 2 } },
-  }[template]
+  }
+  const mechanics = catalog[template]
   return { editablePrompt: 'Create a ' + seconds + '-second game. ' + mechanics.action, cueText: mechanics.cue,
     productHighlight: product.productFeatures[0], theme: { accentColor: '#247BA0', mood: 'playful' },
-    templateParams: { ...mechanics.params } as Creative['templateParams'],
+    templateParams: mechanics.params,
     rationale: 'The ' + template + ' interaction draws attention to ' + product.productFeatures[0] + '.',
     acceptanceChecks: ['Show the cue before the first tap.', mechanics.action, 'Emit one completion with a score from 0 to 100.'] }
 }

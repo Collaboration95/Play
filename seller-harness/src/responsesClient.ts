@@ -7,7 +7,7 @@ const object = (properties: Record<string, unknown>) => ({
 })
 const string = { type: 'string' }
 export const nonempty = (x: unknown): x is string => typeof x === 'string' && !!x.trim()
-export const validTheme = (t: Creative['theme']) => t && /^#[\da-f]{6}$/i.test(t.accentColor) && nonempty(t.mood)
+export const validTheme = (t: Creative['theme']) => t && typeof t.accentColor === 'string' && /^#[\da-f]{6}$/i.test(t.accentColor) && nonempty(t.mood)
 export function validCreative(c: Creative, product: ProductItem, template: GameTemplate) {
   return c && nonempty(c.editablePrompt) && nonempty(c.rationale) && nonempty(c.cueText) &&
     c.cueText.trim().split(/\s+/).length <= 6 && product.productFeatures.includes(c.productHighlight) &&
