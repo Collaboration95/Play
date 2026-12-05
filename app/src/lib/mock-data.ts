@@ -14,6 +14,11 @@ export type Product = {
   currency: "MYR"
   seller: string
   stock: number
+  /** Optional enrichment (seed data). Images are local SVGs under /public/products/<id>/. */
+  originalPrice?: number
+  images?: string[]
+  category?: string
+  shopId?: string
 }
 
 export type GameTemplate = {
@@ -35,17 +40,27 @@ export type Campaign = {
   plays: number
 }
 
+const img = (id: string) => [1, 2, 3].map((n) => `/products/${id}/${n}.svg`)
+
+/** Demo seller ("Mei") and buyer ("Aina") for the pitch. */
+export const DEMO_SELLER_NAME = "Mei"
+export const DEMO_BUYER_NAME = "Aina"
+
 export const products: Product[] = [
   {
     productId: "bottle-001",
-    productName: "750ml Water Bottle",
+    productName: "750ml Insulated Water Bottle",
     emoji: "💧",
     gradient: "from-sky-300 to-sky-500",
-    productFeatures: ["750ml", "Leakproof", "BPA-free"],
+    productFeatures: ["750ml", "Leakproof", "BPA-free", "Cold 24h / hot 12h"],
     price: 30,
+    originalPrice: 49.9,
     currency: "MYR",
-    seller: "HydroHaus",
+    seller: "Mei's Bottle Co.",
     stock: 240,
+    images: img("bottle-001"),
+    category: "Drinkware",
+    shopId: "shop-demo",
   },
   {
     productId: "cap-001",
@@ -54,9 +69,13 @@ export const products: Product[] = [
     gradient: "from-amber-200 to-orange-400",
     productFeatures: ["Adjustable", "Cotton twill", "5 colours"],
     price: 25,
+    originalPrice: 39,
     currency: "MYR",
-    seller: "KL Streetwear",
+    seller: "Mei's Bottle Co.",
     stock: 120,
+    images: img("cap-001"),
+    category: "Accessories",
+    shopId: "shop-demo",
   },
   {
     productId: "case-001",
@@ -65,9 +84,88 @@ export const products: Product[] = [
     gradient: "from-violet-300 to-fuchsia-400",
     productFeatures: ["Drop-tested 2m", "MagSafe ready", "Slim"],
     price: 39,
+    originalPrice: 59,
     currency: "MYR",
-    seller: "CaseCraft",
+    seller: "Mei's Bottle Co.",
     stock: 85,
+    images: img("case-001"),
+    category: "Mobile Accessories",
+    shopId: "shop-demo",
+  },
+  {
+    productId: "tumbler-001",
+    productName: "600ml Coffee Tumbler",
+    emoji: "☕",
+    gradient: "from-stone-300 to-amber-600",
+    productFeatures: ["600ml", "Spill-proof lid", "Fits car cup holders"],
+    price: 45.9,
+    originalPrice: 65.9,
+    currency: "MYR",
+    seller: "Mei's Bottle Co.",
+    stock: 160,
+    images: img("tumbler-001"),
+    category: "Drinkware",
+    shopId: "shop-demo",
+  },
+  {
+    productId: "serum-001",
+    productName: "Vitamin C Brightening Serum 30ml",
+    emoji: "🧴",
+    gradient: "from-amber-100 to-orange-300",
+    productFeatures: ["30ml", "15% Vitamin C", "Fragrance-free"],
+    price: 49.9,
+    originalPrice: 79.9,
+    currency: "MYR",
+    seller: "UrbanNest Official Store",
+    stock: 310,
+    images: img("serum-001"),
+    category: "Beauty",
+    shopId: "shop-mall",
+  },
+  {
+    productId: "kerepek-001",
+    productName: "Kerepek Snack Box (6 flavours)",
+    emoji: "🍠",
+    gradient: "from-yellow-200 to-red-400",
+    productFeatures: ["6 x 80g packs", "Spicy & original", "Made in Melaka"],
+    price: 18.9,
+    originalPrice: 24.9,
+    currency: "MYR",
+    seller: "UrbanNest Official Store",
+    stock: 540,
+    images: img("kerepek-001"),
+    category: "Food & Snacks",
+    shopId: "shop-mall",
+  },
+  {
+    productId: "earbuds-001",
+    productName: "Wireless Earbuds with ANC",
+    emoji: "🎧",
+    gradient: "from-slate-300 to-slate-600",
+    productFeatures: ["Active noise cancelling", "30h battery", "4 colours"],
+    price: 129,
+    originalPrice: 199,
+    currency: "MYR",
+    seller: "UrbanNest Official Store",
+    stock: 95,
+    images: img("earbuds-001"),
+    category: "Audio",
+    shopId: "shop-mall",
+  },
+  {
+    productId: "sneakers-001",
+    productName: "Everyday Canvas Sneakers",
+    emoji: "👟",
+    gradient: "from-emerald-200 to-teal-500",
+    productFeatures: ["Breathable canvas", "Cushioned insole", "3 colourways"],
+    price: 159,
+    originalPrice: 229,
+    currency: "MYR",
+    seller: "UrbanNest Official Store",
+    stock: 60,
+    images: img("sneakers-001"),
+    category: "Shoes",
+    shopId: "shop-mall",
   },
 ]
 

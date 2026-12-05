@@ -1,4 +1,4 @@
-// Demo seed data for the in-memory store, plus GamePackage builders shared with the mock engines.
+// Demo seed data for the store, plus GamePackage builders shared with the mock engines.
 // Seeding is idempotent: it only fills entries that are missing.
 import type {
   Difficulty, GamePackage, GameTemplate, GenerationStep, ProductItem, RewardRule, SellerDraft, StudioDuration,
@@ -7,6 +7,7 @@ import type { UIProduct } from '../contracts/api'
 import type { TemplateInfo } from '../contracts/buyer'
 import { feed as mockFeed, products as mockProducts, templates as mockTemplates } from '../mock-data'
 import { registerSeed, type Store } from './store'
+import { installSellerFixtures } from './seller-fixtures'
 
 export type RewardInput = { type: 'none' } | { type: 'voucher'; value: number; quantity: number; minScoreToWin: number }
 
@@ -131,7 +132,7 @@ export function buildDraft(o: Omit<BuildOpts, 'template'> & { template: GameTemp
 }
 
 export const SEED_PRODUCTS: UIProduct[] = mockProducts.map((p) => ({
-  productId: p.productId, productName: p.productName, imageUrl: '', productFeatures: [...p.productFeatures],
+  productId: p.productId, productName: p.productName, imageUrl: p.images?.[0] ?? '', productFeatures: [...p.productFeatures],
   price: p.price, currency: p.currency, storefrontUrl: `/buyer/product/${p.productId}`,
   emoji: p.emoji, gradient: p.gradient, seller: p.seller, stock: p.stock,
 }))
@@ -166,5 +167,7 @@ function seed(s: Store) {
 
 // Seed is idempotent, so registering again after a hot reload is harmless.
 registerSeed(seed)
+// Seller profiles, product context and library states (draft plan, generating job, ready job, ended game).
+installSellerFixtures({ buildGamePackage, products: SEED_PRODUCTS })
 
 export { seed as seedStore }
