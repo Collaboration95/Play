@@ -9,6 +9,7 @@ import type { GamePackage, SellerDraft } from '../../contracts/harness-types'
 import type { SellerAction, StudioEvent } from '../../contracts/studio'
 import { chatCard, formField, gamePackage, generationStep, option, questionnaireQuestion, run, sellerAction, sellerDraft, studioPhase } from './schemas'
 import { registerChatResources } from './resources'
+import { ensureMockGameEngine } from '../engines/mock-game'
 
 export const CHAT_INSTRUCTIONS = `Shopee Play seller chat engine bridge. Sellers build product mini-games by chatting; buyers play them for vouchers.
 
@@ -117,6 +118,7 @@ async function simulateSeller(input: { script: SellerAction[]; productId: string
 }
 
 export function initChatServer(server: McpServer) {
+  ensureMockGameEngine() // builds submitted plans when no external game engine is polling
   server.registerTool('wait_for_seller_action', {
     title: 'Wait for seller action',
     description: 'Long-poll for the next seller actions (start / text / card tap / engine event). Call in a loop; pass the returned cursor as `since` next time. Returns {actions: (QueuedSellerAction & {context?})[], cursor, skippedAwaited}. Start actions carry `context` (SellerSessionContext). Engine events (action.type "engine") report build_progress, plan_issues, game_ready, generation_failed for your submitted plans. Card answers already returned by an ask_* tool or await_answer are skipped (listed in skippedAwaited) unless includeAwaited. Empty actions after timeout is normal: just call again. Polling marks your engine as connected; with CHAT_ENGINE=mcp the seller sees an error if no engine polled in 30s.',

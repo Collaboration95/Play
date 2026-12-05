@@ -53,9 +53,9 @@ async function main() {
 
   const status = await (await api('/api/demo/status')).json()
   check('GET /api/demo/status', status.chatEngine && typeof status.packages === 'number',
-    `chat=${status.chatEngine} active=${status.activeChatEngine} fallback=${status.chatFallback} packages=${status.packages}`)
-  check('demo status chatEngine is mock (start the app with CHAT_ENGINE=mock)', status.chatEngine === 'mock' && status.activeChatEngine === 'mock',
-    `chat=${status.chatEngine} active=${status.activeChatEngine}`)
+    `chat=${status.chatEngine} connected=${status.chatEngineConnected} packages=${status.packages}`)
+  check('demo status chatEngine is mock (start the app with CHAT_ENGINE=mock)', status.chatEngine === 'mock',
+    `chat=${status.chatEngine}`)
 
   // ---- studio session: intent mcq -> template -> requirements form -> plan -> build (async) -> preview -> publish ----
   const sessionId = `smoke_${Date.now()}`

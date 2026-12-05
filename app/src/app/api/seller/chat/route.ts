@@ -5,6 +5,7 @@ import { store } from '@/lib/server'
 import { pushAction, subscribe } from '@/lib/server/bus'
 import { ensureMockChatEngine } from '@/lib/server/engines/mock-chat'
 import { ensureHarnessBridge } from '@/lib/server/engines/harness-bridge'
+import { ensureMockGameEngine } from '@/lib/server/engines/mock-game'
 import { chatEngineError, selectChatEngine } from '@/lib/server/engines/select'
 import type { StudioChatBody, StudioDataParts, StudioEvent } from '@/lib/contracts/studio'
 
@@ -46,6 +47,7 @@ export async function POST(req: Request) {
 
   ensureMockChatEngine()
   ensureHarnessBridge()
+  ensureMockGameEngine()
 
   const stream = createUIMessageStream<StudioUIMessage>({
     execute: ({ writer }) => new Promise<void>((resolve) => {
