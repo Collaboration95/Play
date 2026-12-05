@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Shopee Playable Commerce — Seller Game Studio (Harness Test UI)</title>
+  <link rel="stylesheet" href="/studio.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">S</div>
+      <div>
+        <div class="brand-title">SHOPEE PLAYABLE COMMERCE</div>
+        <div class="brand-sub">Seller Game Studio · Temporary Interactive Harness UI</div>
+      </div>
+    </div>
+    <nav class="view-tabs" aria-label="Mode switch">
+      <button type="button" class="tab-btn active" id="tab-studio" data-view="studio">Seller Studio (5 Screens)</button>
+      <button type="button" class="tab-btn" id="tab-feed" data-view="feed">Buyer Feed (<span id="feed-count">0</span>)</button>
+    </nav>
+    <div class="health-pill" id="health-pill">Connecting to harness…</div>
+  </header>
+
+  <section class="journey-bar" aria-label="5-screen seller flow">
+    <button type="button" class="j-step active" data-step="1"><span class="j-num">1</span><span><strong>Product &amp; goal</strong><small>Select product &amp; goal</small></span></button>
+    <span class="j-arrow" aria-hidden="true">→</span>
+    <button type="button" class="j-step" data-step="2"><span class="j-num">2</span><span><strong>Create with AI</strong><small>Decisions + Responses</small></span></button>
+    <span class="j-arrow" aria-hidden="true">→</span>
+    <button type="button" class="j-step" data-step="3"><span class="j-num">3</span><span><strong>Choose &amp; customise</strong><small>Settings &amp; voucher</small></span></button>
+    <span class="j-arrow" aria-hidden="true">→</span>
+    <button type="button" class="j-step" data-step="4"><span class="j-num">4</span><span><strong>Generating game</strong><small>3 validator checks</small></span></button>
+    <span class="j-arrow" aria-hidden="true">→</span>
+    <button type="button" class="j-step" data-step="5"><span class="j-num">5</span><span><strong>Your game is ready</strong><small>Play preview &amp; publish</small></span></button>
+  </section>
+
+  <main class="workspace">
+    <section class="phone-column" aria-label="Mobile Seller Game Studio preview">
+      <div class="phone-shell">
+        <div class="phone-status">
+          <span>9:41</span>
+          <span class="phone-notch"></span>
+          <span>5G · 100%</span>
+        </div>
+        <div class="phone-header">
+          <button type="button" class="icon-btn" id="btn-back" aria-label="Back">←</button>
+          <span class="phone-title" id="phone-title">Game Studio</span>
+          <button type="button" class="icon-btn" id="btn-reset" title="Start fresh session">↻</button>
+        </div>
+        <div class="phone-stepper" id="phone-stepper"></div>
+        <div class="phone-body" id="phone-body"></div>
+      </div>
+    </section>
+
+    <aside class="inspector" aria-label="Live harness inspector">
+      <div class="insp-card">
+        <div class="insp-head">
+          <h2>Quick Test Scenarios</h2>
+          <span class="mono-tag" id="session-badge">No session</span>
+        </div>
+        <div class="preset-row">
+          <button type="button" class="preset-btn" data-preset="bottle">Bottle · Perfect Fill</button>
+          <button type="button" class="preset-btn" data-preset="cap">Baseball Cap · Cap Toss</button>
+          <button type="button" class="preset-btn" data-preset="case">Phone Case · Case Match</button>
+          <button type="button" class="preset-btn preset-warn" data-preset="blocked">Guardrail Block Test</button>
+        </div>
+      </div>
+
+      <div class="insp-card">
+        <div class="insp-head">
+          <h2>Decisions API Trace (<code>gpt-6-luna</code>)</h2>
+          <span class="mono-tag" id="decision-status">Waiting for Screen 1</span>
+        </div>
+        <div id="decision-panel" class="decision-empty">Submit a product &amp; goal on Screen 1 to inspect all 6 Decisions API gates live.</div>
+      </div>
+
+      <div class="insp-card">
+        <div class="insp-head">
+          <h2>Live HTTP Harness Log</h2>
+          <button type="button" class="mini-btn" id="btn-clear-log">Clear</button>
+        </div>
+        <div id="log-list" class="log-list"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="/studio.js"></script>
+</body>
+</html>
