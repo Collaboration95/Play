@@ -1,5 +1,9 @@
 export const templates = ['perfect-fill', 'cap-toss', 'case-match'] as const
 export type GameTemplate = typeof templates[number]
+export type StudioDuration = 15 | 20 | 30
+export function isStudioDuration(value: unknown): value is StudioDuration {
+  return value === 15 || value === 20 || value === 30
+}
 export type Difficulty = 'easy' | 'medium' | 'hard'
 export interface ProductItem {
   productId: string
@@ -10,21 +14,33 @@ export interface ProductItem {
   currency: string
   storefrontUrl: string
 }
+export interface ShopProduct extends ProductItem {
+  priceFormatted: string
+  shopBadge: 'In my shop'
+}
+export interface RecommendedTemplate {
+  id: GameTemplate
+  title: 'Perfect Fill' | 'Cap Toss' | 'Case Match'
+  description: string
+  previewBadge: string
+}
 export interface RewardRule {
   type: 'voucher' | 'none'
   value: number
   quantity: number
   maxSubsidy: number
   minScoreToWin: number
+  displayLabel: string
   isSimulated: true
 }
 export interface GameConfig {
-  durationSeconds: number
+  durationLabel: string
+  durationSeconds: StudioDuration
   difficulty: Difficulty
   cueText: string
   productHighlight: string
   theme: { accentColor: string; mood: string }
-  templateParams: Record<string, string | number | boolean>
+  templateParams: Record<string, string | number | boolean> & { targetLabel: string }
 }
 export interface Answer {
   name: string
@@ -45,8 +61,10 @@ export interface DecisionTrace {
   durationSeconds: number | null
 }
 export interface GenerationStep {
-  name: 'configure_template' | 'apply_product_assets' | 'test_gameplay_contract'
-  status: 'pass' | 'fail'
+  id: 'configure_template' | 'apply_product_assets' | 'test_gameplay'
+  title: string
+  subtitle: string
+  status: 'passed' | 'failed'
   detail: string
 }
 export interface GamePackage extends ProductItem {
@@ -69,14 +87,61 @@ export type SellerDraft = Omit<GamePackage, 'gameTemplate' | 'gameConfig'> & {
   gameTemplate: GameTemplate | null
   gameConfig: GameConfig | null
 }
-export interface Overrides extends Partial<Pick<GameConfig, 'durationSeconds' | 'difficulty' | 'theme' | 'templateParams'>> {
+export interface Overrides extends Partial<Pick<GameConfig, 'difficulty' | 'theme'>> {
+  durationSeconds?: number
+  templateParams?: Creative['templateParams']
   gameTemplate?: GameTemplate
   editablePrompt?: string
-  reward?: Pick<RewardRule, 'type' | 'value' | 'quantity' | 'minScoreToWin'>
+  reward?: { type: 'none' } | ({ type: 'voucher' } & Pick<RewardRule, 'value' | 'quantity' | 'minScoreToWin'>)
 }
-export interface Creative extends Pick<GameConfig, 'cueText' | 'productHighlight' | 'theme' | 'templateParams'> {
+export interface Creative extends Pick<GameConfig, 'cueText' | 'productHighlight' | 'theme'> {
+  templateParams: Record<string, string | number | boolean>
   editablePrompt: string
   rationale: string
   acceptanceChecks: string[]
   clarifyingQuestion?: string | null
+}
+
+export interface GenerateRequest {
+  sessionId: string
+  productId?: string
+  durationSeconds?: StudioDuration
+  difficulty?: Difficulty
+  reward?: Overrides['reward']
+  overrides?: Overrides & { productId?: string }
+}
+export interface StudioSuggestion {
+  sessionId: string
+  decisionTrace: DecisionTrace
+  requiresManualTemplatePick: boolean
+  clarifyingQuestion?: string
+  gameTemplate: GameTemplate | null
+  recommendedTemplate: RecommendedTemplate | null
+  editablePrompt: string
+  assistantIntro: string
+  draft: SellerDraft
+}
+export interface GenerationResult {
+  valid: boolean
+  errors: string[]
+  generationSteps: GenerationStep[]
+  gamePackage: GamePackage | null
+}
+
+export interface SuggestRequest {
+  sessionId?: string
+  productId?: string
+  product?: ProductItem
+  sellerGoal: string
+  userPrompt?: string
+}
+export interface RefineRequest {
+  sessionId: string
+  message?: string
+  editedPrompt?: string
+  overrides?: Overrides
+}
+export interface PublishRequest {
+  sessionId: string
+  packageId: string
 }

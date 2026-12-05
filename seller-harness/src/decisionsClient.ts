@@ -53,8 +53,9 @@ export async function decide(product: ProductItem, sellerGoal: string, prompt: s
   const template = /bottle|drink|container/i.test(facts) ? 'perfect-fill' :
     /\bcap\b|wearable|hat\b/i.test(facts) ? 'cap-toss' : /phone case|fitted|accessory/i.test(facts) ? 'case-match' : 'other'
   const edit = previous ? prompt : request
-  const selectedTemplate = templates.find(t => edit.toLowerCase().includes(t)) ?? previous?.gameTemplate ?? template
-  const difficulty = edit.match(/\b(easy|medium|hard)\b/gi)?.at(-1)?.toLowerCase() || previous?.difficulty || 'easy'
+  const selectedTemplate = templates.find(t => edit.toLowerCase().replace(/[- ]+/g, ' ').includes(t.replace('-', ' '))) ?? previous?.gameTemplate ?? template
+  const difficultyEdit = edit.replace(/\b(?:harder|more difficult)\b/gi, 'hard').replace(/\beasier\b/gi, 'easy')
+  const difficulty = difficultyEdit.match(/\b(easy|medium|hard)\b/gi)?.at(-1)?.toLowerCase() || previous?.difficulty || 'easy'
   const duration = edit.match(/\b(15|20|30)(?=[ -]?(?:s|seconds?))/gi)?.at(-1) || String(previous?.durationSeconds ?? 20)
   return interpretAnswers([
     ...Object.entries({ policy_safe: safe, fits_template: safe, needs_clarification: request.trim().split(/\s+/).length < 3 })

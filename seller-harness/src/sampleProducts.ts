@@ -1,7 +1,7 @@
-import type { ProductItem } from './types.js'
+import type { ShopProduct } from './types.js'
 
-function sample(productId: string, productName: string, price: number, features: string[], photo: string): ProductItem {
-  return { productId, productName, price, currency: 'MYR', productFeatures: features,
+function sample(productId: string, productName: string, price: number, features: string[], photo: string): ShopProduct {
+  return { productId, productName, price, priceFormatted: 'RM' + price.toFixed(2), shopBadge: 'In my shop', currency: 'MYR', productFeatures: features,
     imageUrl: 'https://images.unsplash.com/' + photo + '?w=600',
     storefrontUrl: 'https://example.com/products/' + productId }
 }

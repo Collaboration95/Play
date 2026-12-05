@@ -26,6 +26,18 @@ export async function createCreative(product: ProductItem, sellerGoal: string, p
       c.acceptanceChecks = [...previous.acceptanceChecks]
       if (previous.durationSeconds === durationSeconds) c.editablePrompt = previous.editablePrompt
     }
+    delete c.templateParams.targetLabel
+    const target = prompt.match(/(\d+(?:\.\d+)?)\s*(ml|litres?|liters?|l\b|%)/i)
+    if (template === 'perfect-fill' && target) {
+      const unit = target[2].toLowerCase()
+      c.templateParams.targetValue = Number(target[1])
+      c.templateParams.targetUnit = unit === 'ml' || unit === '%' ? unit : 'L'
+    }
+    if (template === 'perfect-fill' && (target || (previous && previous.durationSeconds !== durationSeconds))) {
+      const action = 'Tap to stop the water at ' + c.templateParams.targetValue + c.templateParams.targetUnit + '.'
+      c.editablePrompt = 'Create a ' + durationSeconds + '-second timing game. ' + action
+      c.acceptanceChecks[1] = action
+    }
     if (/calm|ocean/i.test(prompt)) c.theme = { accentColor: '#227788', mood: 'calm' }
     return c
   }

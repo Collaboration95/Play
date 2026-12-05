@@ -24,14 +24,32 @@ test('HTTP seller journey validates three steps and publishes exactly one RM500 
     assert.equal(res.status, status, JSON.stringify(data))
     return data
   }
-  assert.equal((await (await fetch(url + '/api/products')).json()).length, 3)
+  const products = await (await fetch(url + '/api/products')).json()
+  assert.equal(products.length, 3)
+  assert.deepEqual(products.map((p: { priceFormatted: string }) => p.priceFormatted), ['RM30.00', 'RM45.00', 'RM35.00'])
+  assert.equal(products[0].shopBadge, 'In my shop')
+  for (const goal of [' ', 'a'.repeat(201)]) {
+    const invalid = await post('suggest', { ...bottle, sellerGoal: goal }, 400)
+    assert.match(invalid.error, /sellerGoal/)
+  }
+  await post('suggest', { ...bottle, sellerGoal: 'Show the capacity'.padEnd(200, '.') })
   assert.equal((await fetch(url + '/health')).headers.get('access-control-allow-origin'), '*')
-  const { sessionId, draft } = await post('suggest', bottle)
+  const suggestion = await post('suggest', bottle)
+  const { sessionId, draft } = suggestion
+  assert.equal(suggestion.assistantIntro, 'Here is a game idea for you:')
+  assert.equal(suggestion.editablePrompt, draft.editablePrompt)
+  assert.deepEqual(suggestion.recommendedTemplate, { id: 'perfect-fill', title: 'Perfect Fill',
+    description: 'A simple timing challenge to showcase capacity.', previewBadge: '750ml' })
   assert.equal(draft.gameTemplate, 'perfect-fill')
   const refined = await post('refine', { sessionId, message: 'Use a calm ocean theme.' })
   assert.equal(refined.draft.gameConfig.theme.mood, 'calm')
-  const result = await post('generate', { sessionId, overrides: { reward } })
-  assert.deepEqual(result.generationSteps.map((s: { status: string }) => s.status), ['pass', 'pass', 'pass'])
+  const result = await post('generate', { sessionId, durationSeconds: 20, difficulty: 'medium', productId: 'bottle-001', reward })
+  assert.equal(result.gamePackage.gameConfig.durationLabel, '20 seconds')
+  assert.equal(result.gamePackage.gameConfig.cueText, 'Tap to stop!')
+  assert.equal(result.gamePackage.gameConfig.templateParams.targetLabel, '750ml')
+  assert.equal(result.gamePackage.reward.displayLabel, 'RM5 off voucher')
+  assert.deepEqual(result.generationSteps.map((step: { id: string }) => step.id), ['configure_template', 'apply_product_assets', 'test_gameplay'])
+  assert.deepEqual(result.generationSteps.map((s: { status: string }) => s.status), ['passed', 'passed', 'passed'])
   assert.equal(result.gamePackage.gameConfig.templateParams.targetValue, 750)
   assert.equal(result.gamePackage.status, 'validated')
   const approval = { sessionId, packageId: result.gamePackage.id }
@@ -43,6 +61,23 @@ test('HTTP seller journey validates three steps and publishes exactly one RM500 
   assert.deepEqual(await (await fetch(url + '/api/feed')).json(), [published])
   await post('refine', { sessionId, editedPrompt: 'Tap at the line.' })
   await post('publish', approval, 409)
+  const target = await post('refine', { sessionId, message: 'Make it harder and aim for 500 ml in 15 seconds.' })
+  assert.equal(target.sessionId, sessionId)
+  assert.equal(target.recommendedTemplate.previewBadge, '500ml')
+  assert.match(target.editablePrompt, /500ml/)
+  assert.equal(target.draft.gameConfig.difficulty, 'hard')
+  assert.equal(target.draft.gameConfig.durationLabel, '15 seconds')
+  const switched = await post('refine', { sessionId, message: 'Switch to Case Match' })
+  assert.equal(switched.recommendedTemplate.title, 'Case Match')
+  const changed = await post('generate', { sessionId, productId: 'cap-001', reward: { type: 'none' } })
+  for (const field of ['price', 'productName', 'currency', 'imageUrl', 'productFeatures', 'storefrontUrl'])
+    assert.deepEqual(changed.gamePackage[field], products[1][field])
+  assert.equal(changed.gamePackage.reward.displayLabel, 'No reward')
+  assert.equal(changed.gamePackage.reward.maxSubsidy, 0)
+  const edit = await post('refine', { sessionId, message: 'Use an ocean theme.' })
+  assert.equal(edit.draft.productId, 'cap-001')
+  assert.equal(edit.draft.reward.type, 'none')
+  await post('generate', { sessionId, productId: 'missing' }, 400)
 })
 
 test('impossible requests stay blocked even with a manual template override', async () => {
@@ -55,7 +90,7 @@ test('impossible requests stay blocked even with a manual template override', as
   assert.deepEqual(h.feed(), [])
 })
 
-test('validator clamps duration, rejects bad inputs and restores authoritative terms', async () => {
+test('validator rejects unsupported durations and bad inputs and restores authoritative terms', async () => {
   const h = new SellerHarness()
   const { sessionId, draft } = await h.suggest(bottle)
   for (const overrides of [
@@ -63,9 +98,9 @@ test('validator clamps duration, rejects bad inputs and restores authoritative t
     { reward: { ...reward, value: 0 } }, { templateParams: { fingers: 2 } },
   ] satisfies Overrides[]) assert.equal((await h.generate({ sessionId, overrides })).valid, false)
   await assert.rejects(h.generate({ sessionId, overrides: { price: 1 } as Overrides }))
-  const ok = await h.generate({ sessionId, overrides: { durationSeconds: 300, reward } })
+  assert.equal((await h.generate({ sessionId, overrides: { durationSeconds: 300 } })).valid, false)
+  const ok = await h.generate({ sessionId, overrides: { durationSeconds: 30, reward } })
   assert.equal(ok.gamePackage?.gameConfig.durationSeconds, 30)
-  assert.match(ok.generationSteps[0].detail, /Clamped/)
   const sellerReward = ok.gamePackage!.reward
   const altered = { ...draft, price: 1, currency: 'USD', storefrontUrl: 'https://example.net', productFeatures: ['invented'],
     reward: { ...sellerReward, value: 1000 } }
@@ -94,7 +129,8 @@ test('wire clients send six questions, lock creative schema and fail closed on u
     return Response.json({ status: 'completed', output: [{ content: [{ type: 'output_text', text: JSON.stringify(creative) }] }] })
   })
   const { draft } = await mock.suggest(bottle)
-  const creative = { ...draft.gameConfig, editablePrompt: draft.editablePrompt, rationale: draft.rationale, acceptanceChecks: draft.acceptanceChecks,
+  const { targetLabel, ...templateParams } = draft.gameConfig!.templateParams
+  const creative = { ...draft.gameConfig, templateParams, editablePrompt: draft.editablePrompt, rationale: draft.rationale, acceptanceChecks: draft.acceptanceChecks,
     price: 1, reward: reward, currency: 'USD' }
   let answers = decisionTrace.answers
   const oldKey = process.env.OPENAI_API_KEY
