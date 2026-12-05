@@ -126,6 +126,9 @@ test('wire clients send six questions, lock creative schema and fail closed on u
       return Response.json({ answers })
     }
     assert.equal(body.text.format.strict, true)
+    if (body.text.format.name === 'seller_guidance') {
+      return Response.json({ status: 'completed', output: [{ content: [{ type: 'output_text', text: JSON.stringify({ assistantReply: 'Please pick one of the supported one-finger templates for your bottle.', suggestedReplies: ['Try Perfect Fill'] }) }] }] })
+    }
     assert.deepEqual(Object.keys(body.text.format.schema.properties.templateParams.properties), ['targetValue', 'targetUnit', 'tolerancePct'])
     return Response.json({ status: 'completed', output: [{ content: [{ type: 'output_text', text: JSON.stringify(creative) }] }] })
   })
@@ -218,11 +221,15 @@ test('health endpoint exposes runtime mode and configured model names', async t 
   assert.equal(typeof health.hasApiKey, 'boolean')
 })
 
-test('studio testing UI routes serve HTML, CSS, and JS assets', async t => {
+async function startTestServer(t: { after: (fn: () => unknown) => void }) {
   const server = createHarnessServer().listen(0, '127.0.0.1')
   t.after(() => new Promise<void>(resolve => server.close(() => resolve())))
   await once(server, 'listening')
-  const url = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
+  return 'http://127.0.0.1:' + (server.address() as AddressInfo).port
+}
+
+test('studio testing UI routes serve HTML, CSS, and JS assets', async t => {
+  const url = await startTestServer(t)
   for (const [path, mime, marker] of [
     ['/', 'text/html', 'Seller Game Studio'],
     ['/studio', 'text/html', 'Seller Game Studio'],
@@ -293,4 +300,28 @@ test('POST /api/feed/:id/complete enforces minScoreToWin, decrements stock, and 
 
   const feed = await (await fetch(url + '/api/feed')).json()
   assert.equal(feed[0].remainingQuantity, 99)
+})
+
+test('POST /api/seller/discover generates product-specific questions for custom listings', async t => {
+  const url = await startTestServer(t)
+  const customProduct = {
+    productId: 'matcha-001',
+    productName: 'Ceremonial Matcha Whisk Set',
+    imageUrl: 'https://example.com/images/matcha.jpg',
+    productFeatures: ['80-prong bamboo whisk', 'Stone-ground Uji matcha'],
+    price: 68,
+    currency: 'MYR',
+    storefrontUrl: 'https://example.com/products/matcha-001',
+  }
+  const res = await fetch(url + '/api/seller/discover', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ product: customProduct }),
+  })
+  assert.equal(res.status, 200)
+  const plan = await res.json()
+  assert.match(plan.greeting, /Matcha Whisk Set/)
+  assert.equal(plan.questions.length, 2)
+  assert.ok(plan.questions.every((q: { options: string[] }) => q.options.length >= 2))
+  assert.ok(plan.quickPrompts.length >= 2)
 })

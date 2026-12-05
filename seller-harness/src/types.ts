@@ -94,11 +94,26 @@ export interface Overrides extends Partial<Pick<GameConfig, 'difficulty' | 'them
   editablePrompt?: string
   reward?: { type: 'none' } | ({ type: 'voucher' } & Pick<RewardRule, 'value' | 'quantity' | 'minScoreToWin'>)
 }
+export interface DiscoveryQuestion {
+  id: string
+  question: string
+  options: string[]
+}
+export interface DiscoveryRequest {
+  productId?: string
+  product?: ProductItem
+}
+export interface DiscoveryPlan {
+  greeting: string
+  questions: DiscoveryQuestion[]
+  quickPrompts: string[]
+}
 export interface Creative extends Pick<GameConfig, 'cueText' | 'productHighlight' | 'theme'> {
   templateParams: Record<string, string | number | boolean>
   editablePrompt: string
   rationale: string
   acceptanceChecks: string[]
+  suggestedReplies?: string[]
   clarifyingQuestion?: string | null
 }
 
@@ -115,6 +130,8 @@ export interface StudioSuggestion {
   decisionTrace: DecisionTrace
   requiresManualTemplatePick: boolean
   clarifyingQuestion?: string
+  assistantReply?: string
+  suggestedReplies?: string[]
   gameTemplate: GameTemplate | null
   recommendedTemplate: RecommendedTemplate | null
   editablePrompt: string

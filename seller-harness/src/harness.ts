@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { decide } from './decisionsClient.js'
-import { createCreative, nonempty } from './responsesClient.js'
+import { createCreative, createGuidance, discoverProduct, nonempty } from './responsesClient.js'
 import { HttpError } from './openai.js'
 import { sampleProducts } from './sampleProducts.js'
 import { preset, recommendedTemplate, targetLabel } from './templates.js'
 import { noReward, normalizeReward, validProduct, validate } from './validator.js'
-import { templates, isStudioDuration, type SuggestRequest, type RefineRequest, type PublishRequest, type CompleteRequest, type CompleteResult, type FeedItem, type GenerationResult, type Creative, type DecisionTrace, type GamePackage, type GenerateRequest, type StudioSuggestion, type Overrides, type ProductItem, type SellerDraft } from './types.js'
+import { templates, isStudioDuration, type SuggestRequest, type RefineRequest, type PublishRequest, type CompleteRequest, type CompleteResult, type DiscoveryPlan, type DiscoveryRequest, type FeedItem, type GenerationResult, type Creative, type DecisionTrace, type GamePackage, type GenerateRequest, type StudioSuggestion, type Overrides, type ProductItem, type SellerDraft } from './types.js'
 
 function requireText(value: unknown, name: string): asserts value is string {
   if (!nonempty(value)) throw new HttpError(400, 'Expected ' + name + ' to be a nonempty string.')
@@ -76,9 +76,12 @@ export class SellerHarness {
     const problems = gate(trace, picked)
     const question = problems.length ? problems.join(' ') : undefined
     let creative: Creative | undefined
+    let guidance: { assistantReply: string; suggestedReplies: string[] } | undefined
     if (template && templates.includes(template) && isStudioDuration(seconds) && difficulty && trace.policySafe && trace.fitsTemplate) {
       const previous = prior?.gameTemplate === template && prior.gameConfig ? { ...prior.gameConfig, editablePrompt: prior.editablePrompt, rationale: prior.rationale, acceptanceChecks: prior.acceptanceChecks } : undefined
       creative = await createCreative(product, goal, prompt, template, difficulty, seconds, question, previous)
+    } else if (problems.length) {
+      guidance = await createGuidance(product, goal, prompt, trace, problems)
     }
     let draft: SellerDraft = { ...product, id: randomUUID(), createdAt: new Date().toISOString(), status: 'draft', sellerGoal: goal,
       editablePrompt: creative?.editablePrompt ?? prompt, gameTemplate: template, reward: prior?.reward ?? noReward,
@@ -93,20 +96,30 @@ export class SellerHarness {
       draft.gameConfig = result.gamePackage.gameConfig
     }
     this.save(id, before, { product, draft, picked })
+    const assistantReply = creative?.rationale || guidance?.assistantReply
+    const suggestedReplies = creative?.suggestedReplies ?? guidance?.suggestedReplies
     return structuredClone({ sessionId: id, decisionTrace: trace, requiresManualTemplatePick: trace.requiresManualTemplatePick && !picked,
-      clarifyingQuestion: question && (creative?.clarifyingQuestion || question), gameTemplate: draft.gameTemplate,
+      clarifyingQuestion: question && (creative?.clarifyingQuestion || guidance?.assistantReply || question),
+      assistantReply, suggestedReplies, gameTemplate: draft.gameTemplate,
       recommendedTemplate: recommendedTemplate(draft), assistantIntro: 'Here is a game idea for you:', editablePrompt: draft.editablePrompt, draft })
   }
 
+  private resolveProduct(input: { productId?: string; product?: ProductItem }): ProductItem {
+    const p = input.product ?? sampleProducts.find(item => item.productId === input.productId)
+    if (!p || !validProduct(p)) throw new HttpError(400, 'Choose a known product or supply a complete listing.')
+    const { productId, productName, imageUrl, price, currency, productFeatures, storefrontUrl } = p
+    return structuredClone({ productId, productName, imageUrl, price, currency, productFeatures, storefrontUrl })
+  }
+  async discover(input: DiscoveryRequest): Promise<DiscoveryPlan> {
+    const product = this.resolveProduct(input)
+    return discoverProduct(product)
+  }
   async suggest(input: SuggestRequest) {
     requireText(input.sellerGoal, 'sellerGoal')
     if (input.sellerGoal.length > 200) throw new HttpError(400, 'sellerGoal must be 200 characters or fewer.')
     if (input.sessionId !== undefined) requireText(input.sessionId, 'sessionId')
     if (input.userPrompt !== undefined) requireText(input.userPrompt, 'userPrompt')
-    const p = input.product ?? sampleProducts.find(p => p.productId === input.productId)
-    if (!p || !validProduct(p)) throw new HttpError(400, 'Choose a known product or supply a complete listing.')
-    const { productId, productName, imageUrl, price, currency, productFeatures, storefrontUrl } = p
-    const product = structuredClone({ productId, productName, imageUrl, price, currency, productFeatures, storefrontUrl })
+    const product = this.resolveProduct(input)
     const id = input.sessionId ?? randomUUID()
     return this.compose(id, this.sessions.get(id), product, input.sellerGoal, input.userPrompt ?? '', {}, false)
   }

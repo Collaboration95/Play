@@ -58,6 +58,7 @@ export function createHarnessServer(h = new SellerHarness()) {
           break
         case 'GET /api/products': data = sampleProducts; break
         case 'GET /api/feed': data = h.feed(); break
+        case 'POST /api/seller/discover': data = await h.discover(await readBody(req)); break
         case 'POST /api/seller/suggest': data = await h.suggest(await readBody(req)); break
         case 'POST /api/seller/refine': data = await h.refine(await readBody(req)); break
         case 'POST /api/seller/generate': data = await h.generate(await readBody(req)); break
