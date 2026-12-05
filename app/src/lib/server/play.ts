@@ -31,11 +31,11 @@ function attempts(buyerId: string, packageId: string): Attempts {
   const st = store()
   const key = attemptsKey(buyerId, packageId)
   let a = st.attempts.get(key)
-  if (!a) st.attempts.set(key, (a = { used: 0, max: MAX_TRIES, consolationTaken: false, won: false }))
+  if (!a) st.attempts.set(key, (a = { used: 0, reserved: 0, max: MAX_TRIES, consolationTaken: false, won: false }))
   return a
 }
 
-const triesOf = (a: Attempts) => ({ used: a.used, max: a.max, left: a.consolationTaken || a.won ? 0 : Math.max(0, a.max - a.used) })
+const triesOf = (a: Attempts) => ({ used: a.used, max: a.max, left: a.consolationTaken || a.won ? 0 : Math.max(0, a.max - a.used - a.reserved) })
 
 function consolationOf(a: Attempts, pkg: GamePackage) {
   return {
@@ -76,7 +76,8 @@ export function issuePlay(packageId: string, buyerId?: string): PlaySession {
   if (!entry) throw new PlayError(`Unknown packageId ${packageId}`, 404)
   if (buyerId) {
     const a = attempts(buyerId, packageId)
-    if (a.used >= a.max || a.consolationTaken || a.won) throw new PlayError('no_tries_left', 409)
+    if (a.used + a.reserved >= a.max || a.consolationTaken || a.won) throw new PlayError('no_tries_left', 409)
+    a.reserved += 1 // the try is held from the moment the play starts
   }
   const now = Date.now()
   const session: PlaySession = {
@@ -109,6 +110,8 @@ export function complete(req: CompleteRequest, buyerId: string): CompleteRespons
 
   if (rec.used) return reject('play_used')
   rec.used = true
+  const a = attempts(rec.buyerId ?? buyerId, pkg.id)
+  if (rec.buyerId) a.reserved = Math.max(0, a.reserved - 1)
 
   let verdict: CompleteResponse
   if (Date.now() > Date.parse(session.expiresAt)) verdict = reject('play_expired')
@@ -126,7 +129,8 @@ export function complete(req: CompleteRequest, buyerId: string): CompleteRespons
     else {
       const win = ended.outcome === 'completed' && pkg.reward.type === 'voucher' && score >= pkg.reward.minScoreToWin
       verdict = { playId: req.playId, verifiedOutcome: win ? 'win' : 'lose', verifiedScore: score, reward: { status: 'none', simulated: true } }
-      if (win) {
+      if (win && (a.won || a.consolationTaken)) verdict.rejectReason = 'already_rewarded'
+      else if (win) {
         const budget = st.budgets.get(pkg.id)
         const mine = (st.vouchers.get(buyerId) ?? []).filter((v) => v.packageId === pkg.id).length
         if (!budget || budget.remaining <= 0) verdict.rejectReason = 'budget_exhausted'
@@ -146,8 +150,7 @@ export function complete(req: CompleteRequest, buyerId: string): CompleteRespons
     }
   }
 
-  // A try counts only when the verdict is accepted (win or lose).
-  const a = attempts(rec.buyerId ?? buyerId, pkg.id)
+  // The reservation becomes a used try only when the verdict is accepted (win or lose); rejected plays refund it.
   if (verdict.verifiedOutcome !== 'rejected') {
     a.used += 1
     if (verdict.verifiedOutcome === 'win') a.won = true
