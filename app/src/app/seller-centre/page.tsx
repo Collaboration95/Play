@@ -35,7 +35,9 @@ const tools = [
   { icon: Settings, label: "Shop Settings" },
 ]
 
-const SHOP_NAME = "Mei's shop"
+const SHOP_NAME = "HydroMei Official Store"
+// Initials: capitals of the first word ("HydroMei" -> "HM"), else first letters of the first two words.
+const SHOP_INITIALS = (SHOP_NAME.split(/\s+/)[0].match(/[A-Z]/g)?.join("") || SHOP_NAME.split(/\s+/).map((w) => w[0]).join("")).slice(0, 2).toUpperCase()
 
 export default function SellerCentrePage() {
   return (
@@ -57,7 +59,7 @@ export default function SellerCentrePage() {
         </div>
         <div className="mt-4 flex items-center gap-3">
           <Avatar className="size-11 border-2 border-white/30">
-            <AvatarFallback className="bg-sky-600 font-bold text-white">{SHOP_NAME.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</AvatarFallback>
+            <AvatarFallback className="bg-sky-600 font-bold text-white">{SHOP_INITIALS}</AvatarFallback>
           </Avatar>
           <div>
             <p className="font-semibold">{SHOP_NAME}</p>
