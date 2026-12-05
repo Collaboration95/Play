@@ -19,7 +19,11 @@ const engineUnavailable = (error: string) =>
 
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as Partial<StudioChatBody> & { messages?: unknown[] }
-  const { sessionId, action } = body
+  const { sessionId } = body
+  // Rebuild start actions from their known fields: extra seller-sent fields (e.g. a fake `product`) never reach the engine.
+  const action = body.action?.type === 'start'
+    ? { type: 'start' as const, productId: body.action.productId, sellerGoal: body.action.sellerGoal }
+    : body.action
   if (!sessionId || !action) return Response.json({ error: 'sessionId and action are required' }, { status: 400 })
   if (action.type === 'engine') return Response.json({ error: 'engine actions come from the game layer, not the browser' }, { status: 400 })
 
