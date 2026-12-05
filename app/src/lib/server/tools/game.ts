@@ -1,0 +1,165 @@
+// Game tool functions. The game MCP server, mock engine and tests call these.
+// OWNER: core agent (implements). MCP agent wraps them. Signatures are the contract; keep them.
+import type { TemplateDescriptor, GameContextSnapshot, CompleteResponse, InputEvent } from '../../contracts/game-context'
+import type { GamePackage } from '../../contracts/harness-types'
+import type { TemplateInfo } from '../../contracts/buyer'
+import '../fixtures'
+import { emit, pushGameEvent, waitForGameEvents as busWaitForGameEvents, type GameBusEvent } from '../bus'
+import { newId, store } from '../store'
+import { complete, getReplay, issuePlay } from '../play'
+import { ToolError } from './chat'
+
+function findPackage(packageId: string): GamePackage {
+  const e = store().packages.get(packageId)
+  if (e) return e.pkg
+  for (const s of store().sessions.values()) {
+    if (s.draft?.id === packageId && s.draft.gameTemplate && s.draft.gameConfig) return s.draft as GamePackage
+  }
+  throw new ToolError(`Unknown packageId ${packageId}`)
+}
+
+export function registerTemplate(input: { descriptor: TemplateDescriptor; moduleUrl: string }): { ok: true; template: TemplateInfo } {
+  const d = input.descriptor
+  const template: TemplateInfo = {
+    id: d.id, version: d.version, mechanic: d.mechanic, moduleUrl: input.moduleUrl, deterministic: d.deterministic, source: 'engine',
+  }
+  store().templates.set(d.id, template)
+  store().engineSeen.game = Date.now()
+  return { ok: true, template }
+}
+
+export function listTemplates(): TemplateInfo[] {
+  return [...store().templates.values()]
+}
+
+export function getGameContext(input: { packageId?: string; playId?: string }): GameContextSnapshot {
+  const rec = input.playId ? store().plays.get(input.playId) : undefined
+  if (input.playId && !rec) throw new ToolError(`Unknown playId ${input.playId}`)
+  const packageId = rec?.session.packageId ?? input.packageId
+  if (!packageId) throw new ToolError('packageId or playId is required')
+  const pkg = rec?.session.pkg ?? findPackage(packageId)
+  const tpl = store().templates.get(pkg.gameTemplate)
+  const snap: GameContextSnapshot = {
+    v: 1,
+    packageId,
+    playId: rec?.session.playId,
+    product: {
+      productId: pkg.productId, productName: pkg.productName, productFeatures: pkg.productFeatures,
+      price: pkg.price, currency: pkg.currency, storefrontUrl: pkg.storefrontUrl,
+    },
+    game: {
+      template: pkg.gameTemplate, mechanic: tpl?.mechanic ?? '', cueText: pkg.gameConfig.cueText,
+      targetLabel: pkg.gameConfig.templateParams.targetLabel, durationSeconds: pkg.gameConfig.durationSeconds,
+      minScoreToWin: pkg.reward.minScoreToWin,
+    },
+    phase: !rec ? 'idle' : rec.used ? 'ended' : 'playing',
+  }
+  if (rec && !rec.used) snap.live = { elapsedMs: Date.now() - Date.parse(rec.session.issuedAt) }
+  if (rec?.verdict) {
+    snap.result = { claimedScore: rec.verdict.verifiedScore, verifiedScore: rec.verdict.verifiedScore, metrics: {} }
+    const r = rec.verdict.reward
+    snap.reward = { label: r?.label ?? pkg.reward.displayLabel, status: r?.status ?? 'none', simulated: true }
+  }
+  return snap
+}
+
+/** Re-mounts the studio preview with new params; emits a studio 'preview' event and a game 'preview' bus event. */
+export function setGamePreview(input: { sessionId: string; packageId?: string; gamePackage?: GamePackage; templateParams?: Record<string, string | number | boolean> }): { ok: true } {
+  const s = store().sessions.get(input.sessionId)
+  if (!s) throw new ToolError(`Unknown sessionId ${input.sessionId}`)
+  let pkg: GamePackage | undefined = input.gamePackage
+  if (!pkg && input.packageId) pkg = findPackage(input.packageId)
+  if (!pkg && s.draft?.gameTemplate && s.draft.gameConfig) pkg = s.draft as GamePackage
+  if (!pkg) throw new ToolError('No package to preview: pass gamePackage or packageId')
+  if (input.templateParams) {
+    pkg = {
+      ...pkg,
+      gameConfig: {
+        ...pkg.gameConfig,
+        templateParams: { ...pkg.gameConfig.templateParams, ...input.templateParams } as GamePackage['gameConfig']['templateParams'],
+      },
+    }
+  }
+  if (!store().templates.has(pkg.gameTemplate)) throw new ToolError(`Template ${pkg.gameTemplate} is not registered`)
+  s.phase = 'preview'
+  emit(s.sessionId, { type: 'preview', gamePackage: pkg })
+  pushGameEvent({ playId: '', packageId: pkg.id, type: 'preview', data: { sessionId: s.sessionId, templateParams: pkg.gameConfig.templateParams } })
+  return { ok: true }
+}
+
+export async function waitForGameEvents(input: { packageId?: string; playId?: string; since?: number; types?: GameBusEvent['type'][]; timeoutMs?: number }): Promise<{ events: GameBusEvent[]; cursor: number }> {
+  store().engineSeen.game = Date.now()
+  const r = await busWaitForGameEvents({
+    scope: { packageId: input.packageId, playId: input.playId }, since: input.since ?? 0, types: input.types, timeoutMs: input.timeoutMs ?? 20_000,
+  })
+  store().engineSeen.game = Date.now()
+  return r
+}
+
+/** Fire-and-forget. Stored on the play; delivered to GameHost on its next events POST. */
+export function sendHint(input: { playId: string; hint: { id: string; label: string } }): { ok: true; delivered: 'queued' } {
+  const rec = store().plays.get(input.playId)
+  if (!rec) throw new ToolError(`Unknown playId ${input.playId}`)
+  rec.hints.push({ ...input.hint, at: Date.now() })
+  return { ok: true, delivered: 'queued' }
+}
+
+export function validatePackage(input: { gamePackage: GamePackage; inputs?: InputEvent[] }): { ok: boolean; score: number; deterministic: boolean; errors: string[] } {
+  const p = input.gamePackage
+  const errors: string[] = []
+  const tpl = store().templates.get(p.gameTemplate)
+  if (!tpl) errors.push(`Template ${p.gameTemplate} is not registered`)
+  const c = p.gameConfig
+  if (!c) errors.push('gameConfig is missing')
+  else {
+    if (![15, 20, 30].includes(c.durationSeconds)) errors.push('durationSeconds must be 15, 20 or 30')
+    if (!['easy', 'medium', 'hard'].includes(c.difficulty)) errors.push('difficulty must be easy, medium or hard')
+    if (!c.templateParams?.targetLabel) errors.push('templateParams.targetLabel is required')
+    if (!c.cueText) errors.push('cueText is required')
+  }
+  const r = p.reward
+  if (!r) errors.push('reward is missing')
+  else if (r.type === 'voucher') {
+    if (!(r.value > 0 && r.value <= 100)) errors.push('reward.value must be between 1 and 100')
+    if (!(r.quantity > 0 && r.quantity <= 10_000)) errors.push('reward.quantity must be between 1 and 10000')
+    if (!(r.minScoreToWin >= 0 && r.minScoreToWin <= 100)) errors.push('reward.minScoreToWin must be 0-100')
+    if (r.maxSubsidy < r.value * r.quantity) errors.push('reward.maxSubsidy must cover value * quantity')
+  }
+  const replay = getReplay(p.gameTemplate)
+  let score = 100
+  if (replay && input.inputs) {
+    try {
+      score = Math.round(replay({ seed: 1, pkg: p, inputs: input.inputs, durationMs: (c?.durationSeconds ?? 20) * 1000 }).score)
+    } catch (e) {
+      errors.push(`replay failed: ${(e as Error).message}`)
+      score = 0
+    }
+  }
+  return { ok: errors.length === 0, score, deterministic: Boolean(replay && tpl?.deterministic), errors }
+}
+
+/** Full /api/play + /api/complete round trip without a browser. */
+export async function simulatePlay(input: { packageId: string; inputs: InputEvent[]; claimedScore?: number; buyerId?: string }): Promise<CompleteResponse> {
+  const session = issuePlay(input.packageId)
+  const lastT = input.inputs.length ? input.inputs[input.inputs.length - 1].t : 0
+  return complete({
+    playId: session.playId,
+    ended: {
+      outcome: 'completed', score: input.claimedScore ?? 100, metrics: {}, inputs: input.inputs,
+      durationMs: Math.max(lastT, 5000),
+    },
+  }, input.buyerId ?? newId('sim'))
+}
+
+export function getPlayStats(input: { packageId: string }): { plays: number; wins: number; avgScore: number; vouchersLeft: number } {
+  const st = store()
+  const entry = st.packages.get(input.packageId)
+  const verdicts = [...st.plays.values()].filter((p) => p.session.packageId === input.packageId && p.verdict).map((p) => p.verdict!)
+  const scored = verdicts.filter((v) => v.verifiedOutcome !== 'rejected')
+  return {
+    plays: entry?.plays ?? verdicts.length,
+    wins: verdicts.filter((v) => v.verifiedOutcome === 'win').length,
+    avgScore: scored.length ? Math.round(scored.reduce((a, v) => a + v.verifiedScore, 0) / scored.length) : 0,
+    vouchersLeft: st.budgets.get(input.packageId)?.remaining ?? 0,
+  }
+}
