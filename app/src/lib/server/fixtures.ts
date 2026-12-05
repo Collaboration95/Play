@@ -5,7 +5,9 @@ import type {
 } from '../contracts/harness-types'
 import type { UIProduct } from '../contracts/api'
 import type { TemplateInfo } from '../contracts/buyer'
-import { feed as mockFeed, products as mockProducts, templates as mockTemplates } from '../mock-data'
+import {
+  DEFAULT_SELLER_GOAL, HERO_GAME, feed as mockFeed, products as mockProducts, templates as mockTemplates,
+} from '../mock-data'
 import { registerSeed, type Store } from './store'
 import { installSellerFixtures } from './seller-fixtures'
 
@@ -23,8 +25,37 @@ export function defaultTarget(template: GameTemplate, product: ProductItem): str
     const f = [product.productName, ...product.productFeatures].join(' ').match(/(\d+)\s?ml/i)
     return f ? `${f[1]}ml` : '500ml'
   }
-  if (template === 'cap-toss') return 'Red'
+  if (template === 'cap-toss') {
+    const colour = product.productFeatures.find((f) => /^(red|orange|blue|navy|green|black|white|teal|purple|pink|yellow)$/i.test(f))
+    return colour ? colour[0].toUpperCase() + colour.slice(1).toLowerCase() : 'Red'
+  }
   return '2m drop'
+}
+
+/** Default seller goal when the seller typed none: the hero line for capacity products, generic otherwise. */
+export function defaultSellerGoal(product: Pick<ProductItem, 'productId' | 'productName' | 'productFeatures'>): string {
+  if (product.productId === 'bottle-001') return DEFAULT_SELLER_GOAL
+  const ml = [product.productName, ...product.productFeatures].join(' ').match(/(\d+)\s?ml/i)
+  return ml ? `Help shoppers discover its ${ml[1]}ml capacity.` : `Help shoppers discover the ${product.productName}.`
+}
+
+/** Buyer-facing game title, e.g. "Perfect Fill Challenge". */
+export function gameTitleFor(template: GameTemplate): string {
+  return template === 'perfect-fill' ? HERO_GAME.title : `${TEMPLATE_META[template].title} Challenge`
+}
+
+/** Buyer-facing one-line subtitle, e.g. "Can you fill the bottle to 750ml?". */
+export function gameSubtitleFor(template: GameTemplate, targetLabel: string): string {
+  if (template === 'perfect-fill') return `Can you fill the bottle to ${targetLabel}?`
+  if (template === 'cap-toss') return `Can you hit the ${targetLabel.toLowerCase()} match?`
+  return 'Can you catch the phone before it drops?'
+}
+
+/** The AI's one-line game idea shown to the seller, e.g. "Create a 20-second timing game. Tap to stop the water at 750ml." */
+export function ideaFor(template: GameTemplate, durationSeconds: number, targetLabel: string): string {
+  if (template === 'perfect-fill') return `Create a ${durationSeconds}-second timing game. Tap to stop the water at ${targetLabel}.`
+  if (template === 'cap-toss') return `Create a ${durationSeconds}-second aiming game. Tap to toss onto the ${targetLabel.toLowerCase()} match.`
+  return `Create a ${durationSeconds}-second reflex game. Catch the phone in its case before it drops.`
 }
 
 export function cueFor(template: GameTemplate, targetLabel: string): string {
@@ -36,10 +67,11 @@ export function cueFor(template: GameTemplate, targetLabel: string): string {
 export function templateParamsFor(template: GameTemplate, targetLabel: string): GamePackage['gameConfig']['templateParams'] {
   if (template === 'perfect-fill') {
     const n = parseInt(targetLabel, 10)
-    return { targetLabel, targetValue: Number.isFinite(n) ? n : 500, unit: 'ml', tolerancePct: 5 }
+    return { targetLabel, targetValue: Number.isFinite(n) ? n : 500, unit: 'ml', tolerancePct: 5,
+      title: gameTitleFor(template), subtitle: gameSubtitleFor(template, targetLabel) }
   }
-  if (template === 'cap-toss') return { targetLabel, colours: 5 }
-  return { targetLabel, dropHeightM: 2 }
+  if (template === 'cap-toss') return { targetLabel, colours: 5, title: gameTitleFor(template), subtitle: gameSubtitleFor(template, targetLabel) }
+  return { targetLabel, dropHeightM: 2, title: gameTitleFor(template), subtitle: gameSubtitleFor(template, targetLabel) }
 }
 
 export function rewardRule(r: RewardInput, currency = 'MYR'): RewardRule {
@@ -93,7 +125,7 @@ export function buildGamePackage(o: BuildOpts): GamePackage {
     id: o.id ?? `pkg_${Math.random().toString(36).slice(2, 10)}`,
     status: o.status ?? 'validated',
     sellerGoal: o.sellerGoal,
-    editablePrompt: `${meta.title} game for ${o.product.productName}: ${cueText}. Highlight ${highlight}.`,
+    editablePrompt: ideaFor(o.template, o.durationSeconds, target),
     gameTemplate: o.template,
     gameConfig: {
       durationLabel: `${o.durationSeconds}s`,
@@ -141,7 +173,7 @@ export const SEED_TEMPLATES: TemplateInfo[] = mockTemplates.map((t) => ({
   id: t.id, version: '0.1.0-mock', mechanic: t.mechanic, moduleUrl: null, deterministic: false, source: 'mock',
 }))
 
-const SEED_TARGETS: Record<string, string> = { 'cmp-bottle': '750ml', 'cmp-cap': 'Red', 'cmp-case': '2m drop' }
+const SEED_TARGETS: Record<string, string> = { 'cmp-bottle': '750ml', 'cmp-cap': 'Orange', 'cmp-case': '2m drop' }
 
 function seed(s: Store) {
   for (const p of SEED_PRODUCTS) if (!s.products.has(p.productId)) s.products.set(p.productId, { ...p })

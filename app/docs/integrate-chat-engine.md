@@ -8,7 +8,7 @@ Two ways to plug in today:
 
 | `CHAT_ENGINE` | Who drives the seller chat | Status |
 | --- | --- | --- |
-| unset / `harness` (default) | In-process bridge (`src/lib/server/engines/harness-bridge.ts`) calling your HTTP harness at `HARNESS_URL` (`/api/seller/discover`, `suggest`, `refine`) for the conversation; plans, builds and publish go through the app plan loop | Works now, used for the demo |
+| unset / `harness` (default) | In-process bridge (`src/lib/server/engines/harness-bridge.ts`) calling your HTTP harness at `HARNESS_URL` (`/api/seller/discover`, `suggest`, `refine`, `generate`, `publish`) | Works now, used for the demo |
 | `mcp` | Your engine as an MCP client of `/api/mcp/chat`, using the flow below | **Recommended target** for new work |
 | `mock` | Built-in scripted engine (`engines/mock-chat.ts`), explicit opt-in only (used by `smoke-api`) | Test only |
 
@@ -71,7 +71,7 @@ Concurrency: an `ask_*` call blocks that session for up to 25 s. Run one worker 
 
 ## 3. Worked example (MCP transcript)
 
-Product `bottle-001` ("750ml Water Bottle", RM30), demo seller "HydroMei Official Store" Results are abbreviated (`...`).
+Product `bottle-001` ("750ml Water Bottle (BPA Free)", RM30), demo seller "HydroMei Official Store" (Shopee Mall). Results are abbreviated (`...`).
 Ids are illustrative.
 
 **Start**
@@ -79,17 +79,17 @@ Ids are illustrative.
 ```jsonc
 > wait_for_seller_action { "since": 0, "timeoutMs": 20000 }
 < { "actions": [{ "sessionId": "7c1e...", "seq": 1, "at": 1764900000000,
-      "action": { "type": "start", "productId": "bottle-001", "sellerGoal": "Push the 750ml bottle" },
+      "action": { "type": "start", "productId": "bottle-001", "sellerGoal": "Help shoppers discover its 750ml capacity." },
       "context": { "sessionId": "7c1e...",
-        "product": { "productId": "bottle-001", "title": "750ml Water Bottle", "price": 30, "currency": "MYR",
-                     "features": ["750ml", "Leakproof", "BPA-free"], "stock": 240, ... },
-        "seller": { "shopId": "shop-demo", "shopName": "HydroMei Official Store", "tier": "Preferred",
+        "product": { "productId": "bottle-001", "title": "750ml Water Bottle (BPA Free)", "price": 30, "currency": "MYR",
+                     "features": ["750ml", "BPA free", "Leakproof", "Light blue"], "rating": 4.9, "sold": 2300, ... },
+        "seller": { "shopId": "shop-demo", "shopName": "HydroMei Official Store", "tier": "Mall",
                     "voucherNorms": { "typicalValue": 5, "maxValue": 15, "typicalQuantity": 100,
                                       "monthlyBudget": 1500, "currency": "MYR" }, ... },
-        "sellerGoal": "Push the 750ml bottle", "priorAnswers": [] } }],
+        "sellerGoal": "Help shoppers discover its 750ml capacity.", "priorAnswers": [] } }],
     "cursor": 1, "skippedAwaited": [] }
 
-> post_message { "sessionId": "7c1e...", "text": "Hi Mei! Let's turn your 750ml bottle into a quick game." }
+> post_message { "sessionId": "7c1e...", "text": "Hi Mei! Idea: create a 20-second timing game. Tap to stop the water at 750ml." }
 < { "ok": true }
 ```
 
@@ -117,7 +117,7 @@ Ids are illustrative.
 
 > ask_customise { "sessionId": "7c1e...", "title": "Tune your game", "submitLabel": "Continue",
     "fields": [
-      { "key": "difficulty", "label": "Difficulty", "type": "segmented", "value": "medium",
+      { "key": "difficulty", "label": "Difficulty", "type": "segmented", "value": "easy",
         "options": [ { "value": "easy", "label": "Easy" }, { "value": "medium", "label": "Medium" },
                      { "value": "hard", "label": "Hard" } ] },
       { "key": "durationSeconds", "label": "Duration", "type": "segmented", "value": "20",
@@ -128,7 +128,7 @@ Ids are illustrative.
       { "key": "quantity", "label": "Vouchers", "type": "number", "value": 100, "min": 1, "max": 300 } ] }
 < { "status": "answered", "requestId": "ask_f8w2n5te",
     "answer": { "cardId": "ask_f8w2n5te", "kind": "form",
-                "values": { "difficulty": "medium", "durationSeconds": "20", "voucherValue": 5, "quantity": 100 } } }
+                "values": { "difficulty": "easy", "durationSeconds": "20", "voucherValue": 5, "quantity": 100 } } }
 ```
 
 `max` values come from `voucherNorms` (`maxValue` 15; 300 x RM5 = `monthlyBudget` 1500). Segmented values are strings:
@@ -139,11 +139,11 @@ convert `durationSeconds` to a number for the plan.
 ```jsonc
 > draft_game_plan { "sessionId": "7c1e...", "plan": {
     "v": 1, "productIds": ["bottle-001"],
-    "intent": { "goal": "Push the 750ml bottle", "objective": "conversion", "productHighlight": "750ml" },
+    "intent": { "goal": "Help shoppers discover its 750ml capacity.", "objective": "conversion", "productHighlight": "750ml" },
     "templateId": "perfect-fill", "mechanicParams": { "targetLabel": "750ml" },
-    "difficulty": "medium", "durationSeconds": 25,
+    "difficulty": "easy", "durationSeconds": 25,
     "reward": { "type": "voucher", "value": 5, "quantity": 100, "minScoreToWin": 70, "perBuyerCap": 1, "consolation": true },
-    "copy": { "title": "Fill it to 750ml", "cueText": "Stop the water at the 750ml line" } } }
+    "copy": { "title": "Perfect Fill Challenge", "cueText": "Stop at 750ml" } } }
 < { "ok": false, "missing": [],
     "issues": [ { "field": "durationSeconds", "message": "durationSeconds must be 15, 20 or 30",
                   "severity": "error", "suggestion": 20 } ] }
@@ -159,8 +159,8 @@ convert `durationSeconds` to a number for the plan.
 
 ```jsonc
 > confirm_plan { "sessionId": "7c1e...", "plan": { "planId": "plan_3hq8v1zz", ... } }
-  // seller sees chips: Game Perfect Fill | Product 750ml Water Bottle | Difficulty Medium | Duration 20s |
-  //                    Reward RM5 off x 100, win at 70+, RM1 consolation | Copy Fill it to 750ml: Stop the water ...
+  // seller sees chips: Game Perfect Fill | Product 750ml Water Bottle | Difficulty Easy | Duration 20s |
+  //                    Reward RM5 off x 100, win at 70+, RM1 consolation | Copy Perfect Fill Challenge: Stop at 750ml
 < { "status": "answered", "requestId": "ask_c0n7rm11",
     "answer": { "cardId": "ask_c0n7rm11", "kind": "plan", "value": "approve" } }
 
@@ -175,7 +175,7 @@ convert `durationSeconds` to a number for the plan.
 > wait_for_seller_action { "since": 6, "sessionId": "7c1e..." }
 < { "actions": [
       { "seq": 7, "action": { "type": "engine", "event": { "kind": "build_progress", "jobId": "job_a1b2c3d4",
-          "stage": "planning", "pct": 15, "message": "Planning Fill it to 750ml" } }, ... },
+          "stage": "planning", "pct": 15, "message": "Planning Perfect Fill Challenge" } }, ... },
       { "seq": 8, "action": { "type": "engine", "event": { "kind": "plan_issues", "jobId": "job_a1b2c3d4",
           "planId": "plan_3hq8v1zz",
           "issues": [ { "field": "mechanicParams.targetLabel", "severity": "error",
@@ -192,7 +192,7 @@ convert `durationSeconds` to a number for the plan.
 
 > submit_game_plan { "sessionId": "7c1e...", "replacesJobId": "job_a1b2c3d4",
     "plan": { ...same, "mechanicParams": { "targetLabel": "500ml" },
-              "copy": { "title": "Fill it to 500ml", "cueText": "Stop the water at the 500ml line" } } }
+              "copy": { "title": "Perfect Fill Challenge", "cueText": "Stop at 500ml" } } }
 < { "ok": true, "jobId": "job_e5f6g7h8", "planId": "plan_7xk2m4ab", "progressCardId": "build_job_a1b2c3d4" }
   // old job -> superseded; the same progress card is reused
 ```
@@ -231,21 +231,13 @@ With the built-in mock game engine you can reproduce this round trip by adding `
 
 ## 4. Harness status (Raqmi)
 
-- `CHAT_ENGINE=harness` (default) runs the same plan loop as an MCP engine, in-process
-  (`src/lib/server/engines/harness-bridge.ts`): greeting from harness `/discover` -> intent mcq -> the harness's
-  discovery questions as one questionnaire card -> harness `/suggest` (template recommendation, target, cue, highlight)
-  -> survey only if the harness asks a clarifying question -> template picker -> requirements form (voucher value and
-  quantity bounded by `seller.voucherNorms`) -> `draftPlan` -> plan card -> `submitPlan` -> GenerationJob for the game
-  layer -> `game_ready` preview + publish decision -> `publishGame({ jobId })`. `plan_issues` re-opens a fix form and
-  resubmits with `replacesJobId`; `generation_failed` re-opens the requirements form. Free text goes to harness
-  `/refine`.
-- The bridge reads product and seller profile with `getSellerContext` (the `get_seller_context` tool) and sends both on
-  `discover` / `suggest`. The harness uses `sellerProfile` for the greeting (`ownerName`), copy tone and its default
-  voucher (see `seller-harness/API_CONTRACT.md`).
-- The bridge never calls harness `/generate`, `/publish` or `/api/feed/:id/complete`: builds go through the game layer
-  and vouchers are issued only by the app's `POST /api/complete`.
-- Run it with `cd seller-harness && npm i && PORT=3001 npm start` (needs `OPENAI_API_KEY` in `seller-harness/.env`), or
-  add `MOCK_OPENAI=true` for scripted harness output without a key.
+- Branch `feat/seller-studio-integration-rebased` (on current main). Run it with
+  `cd seller-harness && npm i && MOCK_OPENAI=true PORT=3001 npm start` (drop `MOCK_OPENAI` for live OpenAI).
+- `/api/seller/discover` powers the first questions; the bridge renders them as mcq cards.
+- The bridge sends the server-side `product` and `sellerProfile` on `discover` / `suggest`. **Ask:** accept
+  `sellerProfile` in the harness request types.
+- Harness `POST /api/feed/:id/complete` returns 410. Vouchers are issued only by the app's `POST /api/complete`.
+- The harness's own studio UI is superseded by `/app` (being ported). Point new work at `/app` and the chat MCP.
 
 ## 5. Test
 

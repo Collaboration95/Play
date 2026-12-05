@@ -1,0 +1,10 @@
+{
+  "slug": "bolt-rescue",
+  "productId": "powerbank-black",
+  "title": "Bolt Rescue",
+  "howTo": "Flick bolts to save dying phones!",
+  "mechanic": "flick",
+  "target": 400,
+  "music": "tense",
+  "order": 11
+}

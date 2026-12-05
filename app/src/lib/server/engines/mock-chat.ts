@@ -14,7 +14,10 @@ import type { QueuedSellerAction, SellerAction, StudioPhase } from '../../contra
 import type { EngineEvent, GamePlan, PlanIssue } from '../../contracts/game-plan'
 import { GAME_PLAN_VERSION } from '../../contracts/game-plan'
 import type { SellerSessionContext } from '../../contracts/seller-context'
-import { buildDraft, buildGamePackage, cueFor, defaultTarget, templateParamsFor, TEMPLATE_META, type RewardInput } from '../fixtures'
+import {
+  buildDraft, buildGamePackage, cueFor, defaultSellerGoal, defaultTarget, gameTitleFor, ideaFor, templateParamsFor, TEMPLATE_META,
+  type RewardInput,
+} from '../fixtures'
 import { onAction } from '../bus'
 import { newId, store } from '../store'
 import * as jobs from '../jobs'
@@ -29,6 +32,8 @@ interface Norms { typicalValue: number; maxValue: number; typicalQuantity: numbe
 interface MockState {
   stage: Stage
   goal: string
+  /** True when the seller typed no goal and the server default (defaultSellerGoal) is in use. */
+  goalDefaulted?: boolean
   objective?: Objective
   highlight?: string
   template: GameTemplate | null
@@ -149,13 +154,14 @@ function intentCard(): McqCard {
   }
 }
 
-function templateCard(p: ProductItem, goal: string): TemplatePickerCard {
+function templateCard(p: ProductItem, goal: string, durationSeconds: number): TemplatePickerCard {
   const rec = recommend(p, goal)
   const registered = [...store().templates.keys()].filter(isTemplate)
   const ids = registered.length ? registered : [...TEMPLATE_IDS]
   const ordered = ids.includes(rec) ? [rec, ...ids.filter((t) => t !== rec)] : ids
   return {
-    cardId: newId('card'), kind: 'template_picker', title: 'Pick a game', body: 'These fit your product. I recommend the first one.',
+    cardId: newId('card'), kind: 'template_picker', title: 'Pick a game',
+    body: `${ideaFor(ordered[0], durationSeconds, defaultTarget(ordered[0], p))} I recommend ${TEMPLATE_META[ordered[0]].title}.`,
     required: true,
     options: ordered.map((t) => ({
       value: t, label: TEMPLATE_META[t].title, hint: TEMPLATE_META[t].blurb, recommended: t === ordered[0],
@@ -226,7 +232,7 @@ function buildPlan(sessionId: string, st: MockState): GamePlan {
     difficulty: st.difficulty,
     durationSeconds: st.durationSeconds,
     reward: { type: 'voucher', value: st.voucherValue, quantity: st.quantity, minScoreToWin: st.minScoreToWin, perBuyerCap: 1, consolation: true },
-    copy: { title: `${TEMPLATE_META[template].title}: ${p.productName}`.slice(0, 60), cueText: cueFor(template, target).slice(0, 120) },
+    copy: { title: gameTitleFor(template).slice(0, 60), cueText: cueFor(template, target).slice(0, 120) },
     brand: { accentColor: st.accentColor, mood: 'playful' },
     constraints: [],
   }
@@ -325,9 +331,11 @@ async function turn(sessionId: string, action: SellerAction) {
 
   if (action.type === 'start' || !st) {
     const ctx = sellerContext(sessionId)
-    const goal = action.type === 'start' ? action.sellerGoal : s.sellerGoal
+    const typed = (action.type === 'start' ? action.sellerGoal : s.sellerGoal)?.trim()
+    const goal = typed || defaultSellerGoal(product(sessionId))
+    if (!typed) s.sellerGoal = goal
     st = {
-      stage: 'intent', goal, template: null, durationSeconds: 20, difficulty: 'easy',
+      stage: 'intent', goal, goalDefaulted: !typed, template: null, durationSeconds: 20, difficulty: 'easy',
       voucherValue: clamp(ctx.norms.typicalValue, 1, Math.max(1, Math.min(100, ctx.norms.maxValue))),
       quantity: clamp(ctx.norms.typicalQuantity, 1, 10_000), minScoreToWin: 70, accentColor: DEFAULT_ACCENT,
       norms: ctx.norms, highlight: ctx.features[0], draftId: newId('pkg'),
@@ -355,12 +363,14 @@ function cardTurn(sessionId: string, st: MockState, a: CardAnswer) {
       st.objective = picked?.objective ?? 'engagement'
       const label = other || picked?.label || 'Get shoppers playing'
       const original = st.goal.trim()
-      st.goal = original && original.toLowerCase() !== label.toLowerCase() ? `${label} (${original})` : label
+      // A server-default goal is already the seller-facing line: keep it unless the seller wrote their own.
+      if (st.goalDefaulted) { if (other) { st.goal = other; st.goalDefaulted = false } }
+      else st.goal = original && original.toLowerCase() !== label.toLowerCase() ? `${label} (${original})` : label
       store().sessions.get(sessionId)!.sellerGoal = st.goal
       st.stage = 'template'
       postMessage({ sessionId, text: `${picked ? picked.label : 'Got it'}. These games from your library fit ${p.productName}:` })
       pushDraft(sessionId, st, 'choose_template')
-      showCard({ sessionId, card: templateCard(p, `${st.goal} ${st.highlight ?? ''}`) })
+      showCard({ sessionId, card: templateCard(p, `${st.goal} ${st.highlight ?? ''}`, st.durationSeconds) })
       return
     }
     case 'template_picker': {

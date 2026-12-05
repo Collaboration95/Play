@@ -11,7 +11,29 @@ export function configuredChatEngine(): ChatEngineKind {
   const e = process.env.CHAT_ENGINE
   return e === 'mock' || e === 'mcp' ? e : 'harness'
 }
-export function configuredGameEngine(): 'mock' | 'mcp' { return process.env.GAME_ENGINE === 'mcp' ? 'mcp' : 'mock' }
+export type GameEngineKind = 'mock' | 'mcp' | 'playables'
+/** GAME_ENGINE: unset/mock = in-process builder (defers to an MCP engine that polls wait_for_game_plan), mcp = same,
+ *  reported as mcp, playables = in-process bridge to Guru's playables server at PLAYABLES_URL (no mock fallback). */
+export function configuredGameEngine(): GameEngineKind {
+  const e = process.env.GAME_ENGINE
+  return e === 'mcp' || e === 'playables' ? e : 'mock'
+}
+
+export function playablesUrl() { return (process.env.PLAYABLES_URL || 'http://localhost:5130').replace(/\/$/, '') }
+
+let pgHealth: { at: number; ok: boolean } | undefined
+/** GET {PLAYABLES_URL}/api/health ({ ok: true }). Healthy cached 15s, failure 3s. fresh = skip the cache. */
+export async function playablesReachable(fresh = false): Promise<boolean> {
+  if (!fresh && pgHealth && Date.now() - pgHealth.at < (pgHealth.ok ? 15_000 : 3_000)) return pgHealth.ok
+  let ok = false
+  try {
+    const r = await fetch(`${playablesUrl()}/api/health`, { signal: AbortSignal.timeout(1_500), cache: 'no-store' })
+    ok = r.ok && Boolean(((await r.json()) as { ok?: boolean }).ok)
+  } catch { ok = false }
+  if (pgHealth?.ok !== ok) console[ok ? 'info' : 'warn'](`[game-engine] playables server at ${playablesUrl()} is ${ok ? '' : 'not '}reachable`)
+  pgHealth = { at: Date.now(), ok }
+  return ok
+}
 
 export function harnessUrl() { return (process.env.HARNESS_URL || 'http://localhost:3001').replace(/\/$/, '') }
 

@@ -1,0 +1,10 @@
+{
+  "slug": "raincloud-chase",
+  "productId": "raincoat-yellow",
+  "title": "Raincloud Chase",
+  "howTo": "Rain on the one without a raincoat!",
+  "mechanic": "drag",
+  "target": 350,
+  "music": "silly",
+  "order": 2
+}

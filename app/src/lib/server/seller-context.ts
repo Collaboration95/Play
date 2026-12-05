@@ -4,15 +4,16 @@
 import type { ProductContext, SellerProfile, SellerSessionContext } from '../contracts/seller-context'
 import { sessionActions } from './bus'
 import { store } from './store'
+import { MEI_SHOP_NAME } from '../mock-data'
 
 export const DEFAULT_SHOP_ID = 'shop-demo'
 
 /** Built-in demo seller, used when store().sellers has no profile for the shop. */
 export const DEFAULT_SELLER: SellerProfile = {
   shopId: DEFAULT_SHOP_ID,
-  shopName: "HydroMei Official Store",
+  shopName: MEI_SHOP_NAME,
   ownerName: 'Mei',
-  tier: 'Preferred',
+  tier: 'Mall',
   mainCategory: 'Home & Living',
   region: 'MY',
   audience: 'students and office workers, 18-30',

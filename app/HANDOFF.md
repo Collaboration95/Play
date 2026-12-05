@@ -46,6 +46,12 @@ npm run dev                                           # http://localhost:3000, C
 "Chat engine unreachable" card; start the harness and press Retry. Windows: if npm installed Linux binaries, run
 `npm install --os=win32 --cpu=x64`.
 
+Seed data (`POST /api/demo/reset` restores it): seller HydroMei Official Store (Shopee Mall, owner Mei; one constant,
+`MEI_SHOP_NAME` in `src/lib/mock-data.ts`), hero product `bottle-001` "750ml Water Bottle (BPA Free)" RM30.00 (4.9,
+2.3k sold, 8 images), buyer Aina. Feed has three live games: Perfect Fill on the 750ml bottle (Win RM5 off), Cap Toss
+on the orange cap (Win RM3 off), Case Match on the purple phone case (Win RM5 off). Seller defaults: goal "Help
+shoppers discover its 750ml capacity.", Perfect Fill, 20 s, Easy, RM5 off voucher.
+
 MCP auth: if `MCP_TOKEN` is set, send `Authorization: Bearer <token>`. Unset = open (localhost).
 
 ## Smokes

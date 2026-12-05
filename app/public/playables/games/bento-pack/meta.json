@@ -1,0 +1,10 @@
+{
+  "slug": "bento-pack",
+  "productId": "lunchbox-bento",
+  "title": "Bento Pack",
+  "howTo": "Drop each food in the right box!",
+  "mechanic": "drag",
+  "target": 320,
+  "music": "bouncy",
+  "order": 14
+}

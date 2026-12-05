@@ -8,7 +8,7 @@ import type { UIProduct } from '../contracts/api'
 import type { GamePlan, GenerationJob } from '../contracts/game-plan'
 import type { GamePackage, ProductItem } from '../contracts/harness-types'
 import type { ProductContext, SellerProfile } from '../contracts/seller-context'
-import { products as mockProducts } from '../mock-data'
+import { HERO_PRODUCT_STATS, MEI_SHOP_NAME, URBANNEST_SHOP_NAME, products as mockProducts } from '../mock-data'
 import { registerSeed, type StudioSession, type Store } from './store'
 import type { BuildOpts } from './fixtures'
 
@@ -27,27 +27,27 @@ export const SELLERS: SellerProfile[] = [
     // Matches seller-context DEFAULT_SELLER (same norms), with campaigns on its own products.
     // Products: bottle-001 (RM30, hero) and tumbler-001 (RM45.90). RM5 typical = 11-17% of price.
     shopId: DEMO_SHOP_ID,
-    shopName: "HydroMei Official Store",
+    shopName: MEI_SHOP_NAME,
     ownerName: 'Mei',
-    tier: 'Preferred',
+    tier: 'Mall',
     mainCategory: 'Drinkware',
     region: 'MY',
     audience: 'students and office workers who carry their own drinks, 18-30',
     followers: 12_400,
     rating: 4.8,
     pastCampaigns: [
-      { name: '9.9 RM5 off 750ml Water Bottle (BPA Free)', kind: 'voucher', startedAt: '2026-09-09', voucherValue: 5, redemptions: 312, conversionLiftPct: 14 },
+      { name: '9.9 RM5 off 750ml Water Bottle', kind: 'voucher', startedAt: '2026-09-09', voucherValue: 5, redemptions: 312, conversionLiftPct: 14 },
       { name: 'Weekend flash sale: 600ml Coffee Tumbler', kind: 'flash_sale', startedAt: '2026-10-18', ctrLiftPct: 9, conversionLiftPct: 6 },
       { name: 'Bottle + tumbler bundle', kind: 'bundle', startedAt: '2026-11-11', conversionLiftPct: 8 },
     ],
     voucherNorms: { typicalValue: 5, maxValue: 15, typicalQuantity: 100, monthlyBudget: 1_500, currency: 'MYR' },
   },
   {
-    // Department-style Mall store. Products: cap RM25, case RM39, serum RM49.90, kerepek RM18.90,
+    // Department-style Preferred seller. Products: cap RM25, case RM39, serum RM49.90, kerepek RM18.90,
     // earbuds RM129, sneakers RM159. RM8 typical = 5-20% on the mid-priced items; RM30 max for earbuds/sneakers.
     shopId: MALL_SHOP_ID,
-    shopName: 'UrbanNest Official Store',
-    tier: 'Mall',
+    shopName: URBANNEST_SHOP_NAME,
+    tier: 'Preferred',
     mainCategory: 'Lifestyle & Electronics',
     region: 'MY',
     audience: 'young working adults across Malaysia shopping gadgets, fashion, beauty and snacks, 20-35',
@@ -68,17 +68,17 @@ type Ctx = Omit<ProductContext, 'productId' | 'title' | 'price' | 'originalPrice
 const CONTEXT: Record<string, Ctx> = {
   'bottle-001': {
     category: 'Drinkware',
-    specs: { Capacity: '750 ml', Material: '18/8 stainless steel, double wall', Insulation: 'Cold 24h / hot 12h', Weight: '340 g', 'BPA-free': 'Yes' },
+    specs: { Capacity: '750 ml', Material: 'Tritan (BPA free)', Lid: 'Leakproof flip lid', Weight: '180 g', Colour: 'Light blue' },
     variants: [
-      { id: 'sky', label: 'Sky Blue', stock: 110 }, { id: 'teal', label: 'Teal', stock: 80 }, { id: 'black', label: 'Matte Black', stock: 50 },
+      { id: 'light-blue', label: 'Light Blue', stock: 160 }, { id: 'clear', label: 'Clear', stock: 80 },
     ],
-    rating: 4.8, ratingCount: 1_932, sold: 6_410,
+    rating: HERO_PRODUCT_STATS.rating, ratingCount: 1_932, sold: HERO_PRODUCT_STATS.sold,
   },
   'cap-001': {
     category: 'Accessories',
     specs: { Material: '100% cotton twill', Fit: 'Adjustable strap, 56-60 cm', Brim: 'Curved' },
     variants: [
-      { id: 'red', label: 'Red', stock: 30 }, { id: 'navy', label: 'Navy', stock: 25 }, { id: 'green', label: 'Forest Green', stock: 20 },
+      { id: 'orange', label: 'Orange', stock: 30 }, { id: 'navy', label: 'Navy', stock: 25 }, { id: 'green', label: 'Forest Green', stock: 20 },
       { id: 'black', label: 'Black', stock: 30 }, { id: 'cream', label: 'Cream', stock: 15 },
     ],
     rating: 4.7, ratingCount: 864, sold: 2_980,
@@ -87,7 +87,7 @@ const CONTEXT: Record<string, Ctx> = {
     category: 'Mobile Accessories',
     specs: { Protection: 'Drop-tested to 2 m', Compatibility: 'iPhone 15 / 16 series', MagSafe: 'Yes', Thickness: '1.6 mm' },
     variants: [
-      { id: 'purple', label: 'Lavender', stock: 35 }, { id: 'pink', label: 'Rose', stock: 25 }, { id: 'slate', label: 'Slate', stock: 25 },
+      { id: 'purple', label: 'Purple', stock: 35 }, { id: 'pink', label: 'Rose', stock: 25 }, { id: 'slate', label: 'Slate', stock: 25 },
     ],
     rating: 4.6, ratingCount: 1_205, sold: 4_120,
   },
@@ -125,6 +125,24 @@ const CONTEXT: Record<string, Ctx> = {
   },
 }
 
+/** Brand colours for Guru's playables generator (PG_PRODUCT color/accent/colorVariants). Keys are variant ids. */
+const LOOK: Record<string, { color: string; accent: string; swatches: Record<string, string> }> = {
+  'bottle-001': { color: '#8ecae6', accent: '#023e8a', swatches: { 'light-blue': '#8ecae6', clear: '#e8f4f8' } },
+  'cap-001': { color: '#f77f00', accent: '#1b1b2f', swatches: { orange: '#f77f00', navy: '#1d3557', green: '#2d6a4f', black: '#111111', cream: '#f1e3c6' } },
+  'case-001': { color: '#7b2cbf', accent: '#f0e6ff', swatches: { purple: '#7b2cbf', pink: '#e5989b', slate: '#5c677d' } },
+  'tumbler-001': { color: '#b5835a', accent: '#2b2d42', swatches: { caramel: '#b5835a', charcoal: '#36454f' } },
+  'serum-001': { color: '#ffb703', accent: '#7f5539', swatches: {} },
+  'kerepek-001': { color: '#e85d04', accent: '#6a040f', swatches: {} },
+  'earbuds-001': { color: '#222222', accent: '#ee4d2d', swatches: { black: '#222222', white: '#f5f5f5', blue: '#219ebc', sage: '#a3b18a' } },
+  'sneakers-001': { color: '#2a9d8f', accent: '#f4f1de', swatches: { teal: '#2a9d8f', white: '#f8f9fa', navy: '#1d3557' } },
+}
+
+/** Initials for in-game logo text: capitals of the first word ("HydroMei" -> "HM"), else first letters of the words. */
+function shopInitials(name: string): string {
+  const words = name.split(/\s+/)
+  return (words[0].match(/[A-Z]/g)?.join('') || words.map((w) => w[0]).join('')).slice(0, 2).toUpperCase()
+}
+
 export function productContextFor(p: (typeof mockProducts)[number]): ProductContext {
   const c = CONTEXT[p.productId]
   return {
@@ -144,6 +162,21 @@ export function productContextFor(p: (typeof mockProducts)[number]): ProductCont
     rating: c?.rating ?? 4.5,
     ratingCount: c?.ratingCount ?? 0,
     sold: c?.sold ?? 0,
+    ...pgLook(p, c),
+  }
+}
+
+function pgLook(p: (typeof mockProducts)[number], c: Ctx | undefined): Partial<ProductContext> {
+  const shop = SELLERS.find((s) => s.shopId === p.shopId)?.shopName
+  const look = LOOK[p.productId]
+  return {
+    ...(shop ? { shop, logoText: shopInitials(shop) } : {}),
+    ...(look ? {
+      color: look.color,
+      accent: look.accent,
+      colorVariants: (c?.variants ?? []).filter((v) => look.swatches[v.id]).map((v) => ({ name: v.label, color: look.swatches[v.id] })),
+    } : {}),
+    ...(p.images?.[0] ? { photo: p.images[0] } : {}),
   }
 }
 

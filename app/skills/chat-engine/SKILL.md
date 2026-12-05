@@ -53,11 +53,11 @@ Full transcript: `docs/integrate-chat-engine.md`. Tool tables: `docs/mcp.md`.
 
 ```json
 { "v": 1, "productIds": ["bottle-001"],
-  "intent": { "goal": "Push the 750ml bottle", "objective": "conversion", "productHighlight": "750ml" },
+  "intent": { "goal": "Help shoppers discover its 750ml capacity.", "objective": "conversion", "productHighlight": "750ml" },
   "templateId": "perfect-fill", "mechanicParams": { "targetLabel": "750ml" },
-  "difficulty": "medium", "durationSeconds": 20,
+  "difficulty": "easy", "durationSeconds": 20,
   "reward": { "type": "voucher", "value": 5, "quantity": 100, "minScoreToWin": 70, "perBuyerCap": 1, "consolation": true },
-  "copy": { "title": "Fill it to 750ml", "cueText": "Stop the water at the 750ml line" } }
+  "copy": { "title": "Perfect Fill Challenge", "cueText": "Stop at 750ml" } }
 ```
 
 `sessionId` comes from the tool input. `durationSeconds` is 15, 20 or 30. `mechanicParams.targetLabel` is required.

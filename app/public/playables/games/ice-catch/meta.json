@@ -1,0 +1,10 @@
+{
+  "slug": "ice-catch",
+  "productId": "bottle-teal",
+  "title": "Ice Catch",
+  "howTo": "Catch the ice before it melts!",
+  "mechanic": "drag",
+  "target": 380,
+  "music": "chill",
+  "order": 4
+}

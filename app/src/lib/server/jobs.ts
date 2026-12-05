@@ -13,6 +13,8 @@ import type { GamePackage, GameTemplate } from '../contracts/harness-types'
 import { templates as TEMPLATE_IDS } from '../contracts/harness-types'
 import type { TemplateDescriptor } from '../contracts/game-context'
 import { buildGamePackage, TEMPLATE_META } from './fixtures'
+import { getProductContext } from './seller-context'
+import { defaultMaxScore, PG_ROUND_SECONDS, PG_SDK_URL, pgProductFrom, pgTemplateParams, type PgGame, type PgProduct } from '../game/pg'
 import { emit, pushAction, pushGameEvent } from './bus'
 import { newId, store } from './store'
 
@@ -281,10 +283,24 @@ export function failGeneration(input: { jobId: string; reason: string }): { ok: 
 // ---------- generated game registration ----------
 
 export interface RegisterGameInput {
+  /** 'module' (default): an ESM GameModule template. 'pg': a Playables (PG SDK) game script, see `pg`. */
+  kind?: 'module' | 'pg'
   moduleUrl?: string
   gamePackage?: GamePackage
   meta: { slug: string; version: string; target?: string }
+  /** kind 'pg': the game script (served under /playables/) and its meta.json fields. The package is built from the plan;
+   *  templateParams get runtime 'pg' + pg* keys (lib/game/pg.ts). target: meta.target ?? plan.target (raw points). */
+  pg?: {
+    slug: string
+    scriptUrl: string
+    sdkUrl?: string
+    meta: { title?: string; howTo?: string; target?: number; maxScore?: number; mechanic?: string; music?: string }
+    product?: PgProduct
+  }
 }
+
+/** Same rule as public/playables/host.html: vendored /playables/... or generated /api/play/pg/... scripts, same origin. */
+const PG_PATH = /^\/(playables|api\/play\/pg)\/[\w\-./]+\.js$/
 
 const isTemplateId = (s: string): s is GameTemplate => (TEMPLATE_IDS as readonly string[]).includes(s)
 
@@ -294,6 +310,7 @@ export async function registerGame(jobId: string, input: RegisterGameInput): Pro
   const job = activeJob(jobId)
   const plan = job.plan
   const st = store()
+  if (input.kind === 'pg' || input.pg) return registerPgGame(job, input)
   const templateId = isTemplateId(input.meta.slug) ? input.meta.slug : plan.templateId
   if (!isTemplateId(templateId)) throw new JobError(`Unknown template ${templateId}; expected one of ${TEMPLATE_IDS.join(', ')}`)
 
@@ -317,23 +334,7 @@ export async function registerGame(jobId: string, input: RegisterGameInput): Pro
   if (input.gamePackage) {
     pkg = { ...input.gamePackage, gameTemplate: templateId }
   } else {
-    const product = st.products.get(plan.productIds[0])
-    if (!product) throw new JobError(`Unknown product ${plan.productIds[0]}`)
-    const r = plan.reward
-    pkg = buildGamePackage({
-      product, template: templateId, sellerGoal: plan.intent.goal, durationSeconds: plan.durationSeconds, difficulty: plan.difficulty,
-      reward: r.type === 'voucher' ? { type: 'voucher', value: r.value, quantity: r.quantity, minScoreToWin: r.minScoreToWin } : { type: 'none' },
-      highlight: plan.intent.productHighlight, targetLabel: target || undefined,
-    })
-    const { forceIssue: _forceIssue, ...params } = plan.mechanicParams
-    void _forceIssue
-    pkg.gameConfig = {
-      ...pkg.gameConfig,
-      cueText: plan.copy.cueText,
-      theme: { accentColor: plan.brand?.accentColor ?? pkg.gameConfig.theme.accentColor, mood: plan.brand?.mood ?? pkg.gameConfig.theme.mood },
-      templateParams: { ...pkg.gameConfig.templateParams, ...params, targetLabel: target || pkg.gameConfig.templateParams.targetLabel },
-    }
-    pkg.editablePrompt = `${plan.copy.title}: ${plan.copy.cueText}`
+    pkg = planPackage(plan, templateId, target)
   }
   pkg = { ...pkg, id: newId('pkg'), status: 'validated', approvedBySeller: false }
 
@@ -343,6 +344,62 @@ export async function registerGame(jobId: string, input: RegisterGameInput): Pro
     game: { moduleUrl, slug: input.meta.slug, version: input.meta.version, target: target || undefined, packageId: pkg.id },
   })
   return { ok: true, packageId: pkg.id, gamePackage: pkg, ...(replay !== undefined ? { replay } : {}) }
+}
+
+/** Package for a job built from its plan (shared by template and pg games). */
+function planPackage(plan: GamePlan, templateId: GameTemplate, target: string): GamePackage {
+  const product = store().products.get(plan.productIds[0])
+  if (!product) throw new JobError(`Unknown product ${plan.productIds[0]}`)
+  const r = plan.reward
+  const pkg = buildGamePackage({
+    product, template: templateId, sellerGoal: plan.intent.goal, durationSeconds: plan.durationSeconds, difficulty: plan.difficulty,
+    reward: r.type === 'voucher' ? { type: 'voucher', value: r.value, quantity: r.quantity, minScoreToWin: r.minScoreToWin } : { type: 'none' },
+    highlight: plan.intent.productHighlight, targetLabel: target || undefined,
+  })
+  const { forceIssue: _forceIssue, ...params } = plan.mechanicParams
+  void _forceIssue
+  pkg.gameConfig = {
+    ...pkg.gameConfig,
+    cueText: plan.copy.cueText,
+    theme: { accentColor: plan.brand?.accentColor ?? pkg.gameConfig.theme.accentColor, mood: plan.brand?.mood ?? pkg.gameConfig.theme.mood },
+    templateParams: { ...pkg.gameConfig.templateParams, ...params, targetLabel: target || pkg.gameConfig.templateParams.targetLabel },
+  }
+  pkg.editablePrompt = `${plan.copy.title}: ${plan.copy.cueText}`
+  return pkg
+}
+
+/** register_game kind 'pg': a Playables game script. No module/template registration and no replay; /api/complete
+ *  verifies pg plays with score + timing caps (play.ts). gameTemplate keeps the plan's template (else 'cap-toss'). */
+async function registerPgGame(job: StoredJob, input: RegisterGameInput): Promise<{ ok: true; packageId: string; gamePackage: GamePackage }> {
+  const pg = input.pg
+  if (!pg) throw new JobError("kind 'pg' needs pg: { slug, scriptUrl, meta }")
+  if (!/^[\w-]{1,80}$/.test(pg.slug)) throw new JobError(`Bad pg slug ${pg.slug}`)
+  const sdkUrl = pg.sdkUrl ?? PG_SDK_URL
+  for (const u of [pg.scriptUrl, sdkUrl]) if (!PG_PATH.test(u) || u.includes('..')) throw new JobError(`pg script ${u} must be a same-origin .js path under /playables/ or /api/play/pg/`)
+  const plan = job.plan
+  const target = Math.round(Number(pg.meta.target ?? plan.target))
+  if (!(target > 0)) throw new JobError('pg game needs meta.target (or plan.target) > 0')
+  const maxScore = Math.round(Number(pg.meta.maxScore ?? defaultMaxScore(target)))
+  if (!(maxScore > target)) throw new JobError(`pg maxScore ${maxScore} must be above target ${target}`)
+  const templateId: GameTemplate = isTemplateId(plan.templateId) ? plan.templateId : 'cap-toss'
+  const product = pg.product ?? pgProductFrom(getProductContext(plan.productIds[0]))
+  const game: PgGame = { slug: pg.slug, scriptUrl: pg.scriptUrl, sdkUrl, target, maxScore, product }
+  let pkg = planPackage(plan, templateId, `${target} pts`)
+  pkg.gameConfig = {
+    ...pkg.gameConfig,
+    cueText: (pg.meta.howTo || plan.copy.cueText).slice(0, 120),
+    templateParams: { ...pkg.gameConfig.templateParams, ...pgTemplateParams(game) },
+  }
+  pkg.editablePrompt = `${pg.meta.title ?? plan.copy.title}: ${pkg.gameConfig.cueText}`
+  pkg.rationale = `Playables game "${pg.meta.title ?? pg.slug}"${pg.meta.mechanic ? ` (${pg.meta.mechanic})` : ''}: beat ${target} points in ${PG_ROUND_SECONDS}s to win.`
+  pkg.acceptanceChecks = [`Round lasts ${PG_ROUND_SECONDS}s (PG SDK)`, `Cue shows "${pkg.gameConfig.cueText}"`,
+    pkg.reward.type === 'voucher' ? `${target}+ points wins ${pkg.reward.displayLabel}` : 'No reward attached']
+  pkg = { ...pkg, id: newId('pkg'), status: 'validated', approvedBySeller: false }
+  saveJob({
+    ...job, gamePackage: pkg,
+    game: { moduleUrl: pg.scriptUrl, slug: pg.slug, version: input.meta.version, target: String(target), packageId: pkg.id },
+  })
+  return { ok: true, packageId: pkg.id, gamePackage: pkg }
 }
 
 /** Finish a job: ready + 100%, mount the preview in the seller studio, tell the chat engine (game_ready). */

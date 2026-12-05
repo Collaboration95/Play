@@ -11,7 +11,8 @@ let templatesPromise: Promise<TemplateInfo[]> | null = null
 const moduleCache = new Map<string, Promise<GameModule>>()
 
 export function listTemplates(): Promise<TemplateInfo[]> {
-  templatesPromise ??= api.templates().catch((err) => {
+  // pg:<slug> entries (GAME_ENGINE=playables) are not GameModules; pg packages mount through lib/game/pg-module.ts.
+  templatesPromise ??= api.templates().then((all) => all.filter((t): t is TemplateInfo => t.source !== "playables")).catch((err) => {
     console.warn("[game] GET /api/templates failed, using built-in mocks", err)
     templatesPromise = null // retry next time
     return []

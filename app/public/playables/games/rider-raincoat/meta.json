@@ -1,0 +1,10 @@
+{
+  "slug": "rider-raincoat",
+  "productId": "raincoat-yellow",
+  "title": "Rider Raincoat",
+  "howTo": "Throw raincoats on riders before the storm!",
+  "mechanic": "flick",
+  "target": 380,
+  "music": "tense",
+  "order": 13
+}

@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- Shopee Play host page for one Playables (PG SDK) game. Loaded by the PG iframe adapter (src/lib/game/pg-module.ts)
+     in an iframe with sandbox="allow-scripts" (opaque origin: no cookies, no storage, no parent DOM access).
+     Query: game=<slug> (pg.js tags its postMessages with it), src=<game script>, sdk=<pg.js>; hash: p=<product JSON>.
+     Only same-origin /playables/ (vendored) and /api/play/pg/ (generated) script paths are accepted. Mirrors hostPage() in origin/feat/playables@ad2a683 server.js. -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Playable</title>
+<style>html,body{margin:0;height:100%;background:#1b1b2f;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}body{display:flex;align-items:center;justify-content:center}canvas{display:block;touch-action:none}</style>
+</head>
+<body>
+<script>
+(function () {
+  var qs = new URLSearchParams(location.search);
+  var ok = function (p) { return typeof p === 'string' && /^\/(playables|api\/play\/pg)\/[\w\-./]+\.js$/.test(p) && p.indexOf('..') < 0; };
+  var fail = function (msg) {
+    try { parent.postMessage({ source: 'pg', type: 'error', slug: qs.get('game'), message: msg, fatal: true }, '*'); } catch (e) {}
+  };
+  try {
+    var m = /(?:^#|&)p=([^&]*)/.exec(location.hash);
+    window.PG_PRODUCT = m ? JSON.parse(decodeURIComponent(m[1])) : {};
+  } catch (e) { window.PG_PRODUCT = {}; }
+  var sdk = qs.get('sdk') || '/playables/sdk/pg.js', src = qs.get('src');
+  if (!ok(sdk) || !ok(src)) return fail('Blocked game script path');
+  var load = function (url, next) {
+    var s = document.createElement('script');
+    s.src = url; s.async = false;
+    s.onload = next; s.onerror = function () { fail('Could not load ' + url); };
+    document.body.appendChild(s);
+  };
+  load(sdk, function () { load(src, function () {}); });
+})();
+</script>
+</body>
+</html>

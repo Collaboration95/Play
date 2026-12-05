@@ -11,6 +11,8 @@ import {
   updateBuildProgress,
 } from '../jobs'
 import { ENGINE_FRESH_MS, engineConnected, store } from '../store'
+import { ensurePlayablesBridge } from './playables-bridge'
+import { configuredGameEngine } from './select'
 
 const GRACE_MS = 800
 const RECHECK_MS = 1000
@@ -23,8 +25,10 @@ function externalEngineBuilding() {
   return engineConnected('game') && Date.now() - lastPlanPollAt() < ENGINE_FRESH_MS
 }
 
-/** Idempotent: subscribes once per process (globalThis flag) and picks up jobs already waiting in the queue. */
+/** Idempotent: subscribes once per process (globalThis flag) and picks up jobs already waiting in the queue.
+ *  GAME_ENGINE=playables: starts the playables bridge instead; the mock never claims jobs then (no silent fallback). */
 export function ensureMockGameEngine() {
+  if (configuredGameEngine() === 'playables') { ensurePlayablesBridge(); return }
   if (g.__pcMockGame) return
   const pending = new Set<string>()
   const unsubscribe = onJobQueued((job) => schedule(job.jobId))
@@ -38,7 +42,7 @@ function schedule(jobId: string, recheck = false) {
   pending.add(jobId)
   setTimeout(() => {
     const job = store().jobs.get(jobId)
-    if (!job || job.status !== 'queued') { pending.delete(jobId); return }
+    if (!job || job.status !== 'queued' || configuredGameEngine() === 'playables') { pending.delete(jobId); return }
     if (externalEngineBuilding()) { schedule(jobId, true); return }
     pending.delete(jobId)
     const claimed = claimJob(jobId, 'mock')

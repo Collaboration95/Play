@@ -1,7 +1,7 @@
 // Browser <-> app HTTP API. Route handlers in src/app/api/** implement exactly these shapes.
 import type { ProductItem, GamePackage } from './harness-types'
 import type { PlaySession, CompleteRequest, CompleteResponse, HostCommand } from './game-context'
-import type { FeedItem, TemplateInfo, Voucher } from './buyer'
+import type { FeedItem, PgTemplateInfo, TemplateInfo, Voucher } from './buyer'
 
 export type UIProduct = ProductItem & { emoji?: string; gradient?: string; seller?: string; stock?: number }
 
@@ -11,8 +11,8 @@ export type ProductsResponse = UIProduct[]
 // GET /api/feed
 export interface FeedResponse { items: FeedItem[] }
 
-// GET /api/templates
-export type TemplatesResponse = TemplateInfo[]
+// GET /api/templates (pg:<slug> entries only when GAME_ENGINE=playables)
+export type TemplatesResponse = (TemplateInfo | PgTemplateInfo)[]
 
 // POST /api/play
 export interface PlayRequest { packageId: string }
@@ -49,7 +49,8 @@ export interface DemoStatusResponse {
   chatEngineConnected: boolean                       // the configured engine can serve a turn now
   harnessUrl?: string; harnessReachable?: boolean   // set when chatEngine is 'harness'
   chatEngineError?: string                           // seller-facing reason when not connected (same text as the 503)
-  gameEngine: 'mock' | 'mcp'; gameEngineConnected: boolean
+  gameEngine: 'mock' | 'mcp' | 'playables'; gameEngineConnected: boolean  // GAME_ENGINE (default mock = in-process builder)
+  playablesUrl?: string; playablesReachable?: boolean  // set when gameEngine is 'playables' (GET {PLAYABLES_URL}/api/health)
   packages: number; plays: number
 }
 
