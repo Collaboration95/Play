@@ -62,7 +62,15 @@ export function createHarnessServer(h = new SellerHarness()) {
         case 'POST /api/seller/refine': data = await h.refine(await readBody(req)); break
         case 'POST /api/seller/generate': data = await h.generate(await readBody(req)); break
         case 'POST /api/seller/publish': data = h.publish(await readBody(req)); break
-        default: throw new HttpError(404, 'Unknown route.')
+        default: {
+          const completeMatch = req.method === 'POST' ? path?.match(new RegExp('^/api/feed/([^/]+)/complete$')) : null
+          if (completeMatch) {
+            const body = await readBody(req)
+            data = h.complete({ ...body, packageId: decodeURIComponent(completeMatch[1]) })
+            break
+          }
+          throw new HttpError(404, 'Unknown route.')
+        }
       }
       res.end(JSON.stringify(data))
     } catch (error) {

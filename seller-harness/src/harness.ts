@@ -5,7 +5,7 @@ import { HttpError } from './openai.js'
 import { sampleProducts } from './sampleProducts.js'
 import { preset, recommendedTemplate, targetLabel } from './templates.js'
 import { noReward, normalizeReward, validProduct, validate } from './validator.js'
-import { templates, isStudioDuration, type SuggestRequest, type RefineRequest, type PublishRequest, type GenerationResult, type Creative, type DecisionTrace, type GamePackage, type GenerateRequest, type StudioSuggestion, type Overrides, type ProductItem, type SellerDraft } from './types.js'
+import { templates, isStudioDuration, type SuggestRequest, type RefineRequest, type PublishRequest, type CompleteRequest, type CompleteResult, type FeedItem, type GenerationResult, type Creative, type DecisionTrace, type GamePackage, type GenerateRequest, type StudioSuggestion, type Overrides, type ProductItem, type SellerDraft } from './types.js'
 
 function requireText(value: unknown, name: string): asserts value is string {
   if (!nonempty(value)) throw new HttpError(400, 'Expected ' + name + ' to be a nonempty string.')
@@ -52,6 +52,8 @@ interface Session { product: ProductItem; draft: SellerDraft; picked: boolean; v
 export class SellerHarness {
   private sessions = new Map<string, Session>()
   private published = new Map<string, GamePackage>()
+  private claims = new Map<string, Map<string, string>>()
+  private playCounts = new Map<string, number>()
   private get(id: string) {
     const session = this.sessions.get(id)
     if (!session) throw new HttpError(404, 'Unknown session.')
@@ -150,13 +152,49 @@ export class SellerHarness {
       { ...s, validated: undefined, draft: { ...s.draft, status: 'draft', approvedBySeller: false, generationSteps: result.generationSteps } })
     return result
   }
-  publish(input: PublishRequest) {
+  private toFeedItem(pkg: GamePackage): FeedItem {
+    return {
+      ...pkg,
+      remainingQuantity: Math.max(0, pkg.reward.quantity - (this.claims.get(pkg.id)?.size ?? 0)),
+      plays: this.playCounts.get(pkg.id) ?? 0,
+    }
+  }
+  publish(input: PublishRequest): FeedItem {
     const s = this.get(input.sessionId)
     if (!s.validated || s.validated.id !== input.packageId) throw new HttpError(409, 'Generate and approve the current validated package.')
     const pkg: GamePackage = { ...s.validated, status: 'published', approvedBySeller: true }
     this.published.set(pkg.id, pkg)
+    if (!this.claims.has(pkg.id)) this.claims.set(pkg.id, new Map())
+    if (!this.playCounts.has(pkg.id)) this.playCounts.set(pkg.id, 0)
     this.save(input.sessionId, s, { ...s, draft: pkg, validated: pkg })
-    return structuredClone(pkg)
+    return structuredClone(this.toFeedItem(pkg))
   }
-  feed() { return structuredClone([...this.published.values()]) }
+  complete(input: CompleteRequest): CompleteResult {
+    requireText(input.packageId, 'packageId')
+    requireText(input.playerId, 'playerId')
+    if (typeof input.score !== 'number' || !Number.isFinite(input.score) || input.score < 0 || input.score > 100)
+      throw new HttpError(400, 'Expected score to be a number between 0 and 100.')
+    const pkg = this.published.get(input.packageId)
+    if (!pkg) throw new HttpError(404, 'Unknown published game package.')
+    this.playCounts.set(pkg.id, (this.playCounts.get(pkg.id) ?? 0) + 1)
+    const claimed = this.claims.get(pkg.id) ?? new Map<string, string>()
+    this.claims.set(pkg.id, claimed)
+    const existingCode = claimed.get(input.playerId)
+    const remaining = () => Math.max(0, pkg.reward.quantity - claimed.size)
+    if (existingCode) {
+      return { packageId: pkg.id, playerId: input.playerId, score: input.score, won: true, alreadyClaimed: true,
+        voucherCode: existingCode, remainingQuantity: remaining(), maxSubsidy: pkg.reward.maxSubsidy, isSimulated: true }
+    }
+    const won = pkg.reward.type === 'voucher' && input.score >= pkg.reward.minScoreToWin && remaining() > 0
+    let voucherCode: string | null = null
+    if (won) {
+      voucherCode = 'PLAY-' + pkg.id.slice(0, 6).toUpperCase() + '-' + String(claimed.size + 1).padStart(3, '0')
+      claimed.set(input.playerId, voucherCode)
+    }
+    return { packageId: pkg.id, playerId: input.playerId, score: input.score, won, alreadyClaimed: false,
+      voucherCode, remainingQuantity: remaining(), maxSubsidy: pkg.reward.maxSubsidy, isSimulated: true }
+  }
+  feed(): FeedItem[] {
+    return structuredClone([...this.published.values()].reverse().map(pkg => this.toFeedItem(pkg)))
+  }
 }

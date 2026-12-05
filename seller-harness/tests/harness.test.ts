@@ -262,3 +262,35 @@ test('interpretAnswers accepts calibrated low-confidence defaults while keeping 
   assert.equal(lowTemplate.gameTemplate, null)
   assert.equal(lowTemplate.requiresManualTemplatePick, true)
 })
+
+test('POST /api/feed/:id/complete enforces minScoreToWin, decrements stock, and blocks duplicates', async t => {
+  const server = createHarnessServer().listen(0, '127.0.0.1')
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())))
+  await once(server, 'listening')
+  const url = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
+  const post = (p: string, b: unknown) => fetch(url + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
+  const { sessionId } = await (await post('/api/seller/suggest', { productId: 'bottle-001', sellerGoal: 'Show the 750ml bottle.' })).json()
+  const { gamePackage } = await (await post('/api/seller/generate', { sessionId, reward: { type: 'voucher', value: 5, quantity: 100, minScoreToWin: 80 } })).json()
+  await post('/api/seller/publish', { sessionId, packageId: gamePackage.id })
+
+  const miss = await (await post('/api/feed/' + gamePackage.id + '/complete', { playerId: 'buyer-1', score: 65 })).json()
+  assert.equal(miss.won, false)
+  assert.equal(miss.voucherCode, null)
+  assert.equal(miss.remainingQuantity, 100)
+
+  const win = await (await post('/api/feed/' + gamePackage.id + '/complete', { playerId: 'buyer-1', score: 92 })).json()
+  assert.equal(win.won, true)
+  assert.equal(win.alreadyClaimed, false)
+  assert.equal(win.isSimulated, true)
+  assert.match(win.voucherCode, /^PLAY-/)
+  assert.equal(win.remainingQuantity, 99)
+
+  const dup = await (await post('/api/feed/' + gamePackage.id + '/complete', { playerId: 'buyer-1', score: 98 })).json()
+  assert.equal(dup.won, true)
+  assert.equal(dup.alreadyClaimed, true)
+  assert.equal(dup.voucherCode, win.voucherCode)
+  assert.equal(dup.remainingQuantity, 99)
+
+  const feed = await (await fetch(url + '/api/feed')).json()
+  assert.equal(feed[0].remainingQuantity, 99)
+})

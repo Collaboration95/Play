@@ -145,3 +145,23 @@ export interface PublishRequest {
   sessionId: string
   packageId: string
 }
+export interface CompleteRequest {
+  packageId: string
+  playerId: string
+  score: number
+}
+export interface CompleteResult {
+  packageId: string
+  playerId: string
+  score: number
+  won: boolean
+  alreadyClaimed: boolean
+  voucherCode: string | null
+  remainingQuantity: number
+  maxSubsidy: number
+  isSimulated: true
+}
+export interface FeedItem extends GamePackage {
+  remainingQuantity: number
+  plays: number
+}
