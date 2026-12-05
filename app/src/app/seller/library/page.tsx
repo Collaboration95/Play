@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Gamepad2, Plus, Search, Sparkles, Upload } from "lucide-react"
 
@@ -21,12 +21,12 @@ import {
   ItemTitle,
 } from "@/components/ui/item"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import type { ProductsResponse, UIProduct } from "@/lib/contracts/api"
 import { cn } from "@/lib/utils"
 
 type GameStatus = "live" | "draft" | "none"
 
-// Sample catalogue (GET /api/products) plus mock game status per product.
-const library: {
+type Row = {
   id: string
   name: string
   price: number
@@ -35,7 +35,10 @@ const library: {
   game?: string
   stat?: string
   thumb: React.ReactNode
-}[] = [
+}
+
+// Fallback catalogue (used when GET /api/products fails) plus mock game status per product.
+const mockLibrary: Row[] = [
   {
     id: "bottle-001",
     name: "750ml Water Bottle",
@@ -82,6 +85,31 @@ const library: {
   },
 ]
 
+// Game status is not part of the products API yet: keep the mock status per product id.
+const mockStatus = new Map(mockLibrary.map((r) => [r.id, r]))
+
+function toRow(p: UIProduct): Row {
+  const m = mockStatus.get(p.productId)
+  return {
+    id: p.productId,
+    name: p.productName,
+    price: p.price,
+    stock: p.stock ?? m?.stock ?? 0,
+    status: m?.status ?? "none",
+    game: m?.game,
+    stat: m?.stat,
+    thumb:
+      p.productId === "bottle-001" ? (
+        <BottleFill level={70} size="xs" />
+      ) : (
+        (m?.thumb ?? <span className="text-3xl">{p.emoji ?? "📦"}</span>)
+      ),
+  }
+}
+
+const studioHref = (productId: string, goal?: string) =>
+  `/seller/studio?productId=${encodeURIComponent(productId)}${goal ? `&goal=${encodeURIComponent(goal)}` : ""}`
+
 const statusBadge: Record<GameStatus, { label: string; className: string }> = {
   live: { label: "Live game", className: "bg-emerald-50 text-emerald-700" },
   draft: { label: "Draft", className: "bg-amber-50 text-amber-700" },
@@ -91,6 +119,19 @@ const statusBadge: Record<GameStatus, { label: string; className: string }> = {
 export default function ProductLibraryPage() {
   const [tab, setTab] = useState("all")
   const [q, setQ] = useState("")
+  const [library, setLibrary] = useState<Row[]>(mockLibrary)
+  useEffect(() => {
+    let alive = true
+    fetch("/api/products")
+      .then((r) => (r.ok ? (r.json() as Promise<ProductsResponse>) : Promise.reject(r.status)))
+      .then((list) => {
+        if (alive && Array.isArray(list) && list.length) setLibrary(list.map(toRow))
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
   const rows = library.filter(
     (p) =>
       (tab === "all" || (tab === "games" ? p.status !== "none" : p.status === "none")) &&
@@ -159,13 +200,13 @@ export default function ProductLibraryPage() {
                 <ItemActions>
                   {p.status === "none" ? (
                     <Button asChild size="sm" className="rounded-full">
-                      <Link href={`/seller?product=${p.id}`}>
+                      <Link href={studioHref(p.id)}>
                         <Sparkles /> Create
                       </Link>
                     </Button>
                   ) : (
                     <Button asChild size="sm" variant="outline" className="rounded-full">
-                      <Link href={`/seller?product=${p.id}`}>{p.status === "live" ? "Manage" : "Continue"}</Link>
+                      <Link href={studioHref(p.id)}>{p.status === "live" ? "Manage" : "Continue"}</Link>
                     </Button>
                   )}
                 </ItemActions>
@@ -181,7 +222,7 @@ export default function ProductLibraryPage() {
 
       <footer className="px-4 pt-2 pb-4">
         <Button asChild size="lg" className="h-12 w-full rounded-xl text-base">
-          <Link href="/seller">
+          <Link href={studioHref((library.find((p) => p.status === "none") ?? library[0])?.id ?? "bottle-001")}>
             <Plus /> Create a new game
           </Link>
         </Button>
