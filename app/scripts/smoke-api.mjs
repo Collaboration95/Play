@@ -52,7 +52,10 @@ async function main() {
   check('GET /api/templates', templates.length >= 3, templates.map((t) => t.id).join(','))
 
   const status = await (await api('/api/demo/status')).json()
-  check('GET /api/demo/status', status.chatEngine && typeof status.packages === 'number', `chat=${status.chatEngine} packages=${status.packages}`)
+  check('GET /api/demo/status', status.chatEngine && typeof status.packages === 'number',
+    `chat=${status.chatEngine} active=${status.activeChatEngine} fallback=${status.chatFallback} packages=${status.packages}`)
+  // The mock engine streams 3 progress steps on generate; the harness streams at least 1.
+  const minProgress = status.activeChatEngine === 'mock' ? 3 : 1
 
   // ---- studio session (vague goal -> survey first) ----
   const sessionId = `smoke_${Date.now()}`
@@ -85,8 +88,8 @@ async function main() {
   const progress = t.cards.filter((c) => c.kind === 'progress')
   const preview = t.data('preview').at(-1)
   const pub = t.card('decision')
-  check('generate -> progress x3 + preview + publish card',
-    progress.length === 3 && preview?.id && pub?.action === 'publish', `${progress.length} progress, ${Date.now() - started}ms`)
+  check(`generate -> progress (>=${minProgress}) + preview + publish card`,
+    progress.length >= minProgress && preview?.id && pub?.action === 'publish', `${progress.length} progress, ${Date.now() - started}ms`)
 
   t = await chat(sessionId, { type: 'card', answer: { cardId: pub.cardId, kind: 'decision', value: 'confirm' } })
   const published = t.data('published').at(-1)

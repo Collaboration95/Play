@@ -54,8 +54,9 @@ OpenAI's hosted MCP tool: OpenAI's servers cannot reach localhost. See `scripts/
 
 ## Mock fallback
 
-`CHAT_ENGINE=mock|mcp`, `GAME_ENGINE=mock|mcp` in `.env.local`. With `mcp`, if no chat engine polled in the last
-30s the built-in mock engine answers the seller, so the demo never hangs.
+`CHAT_ENGINE=harness|mock|mcp` (default `harness`), `GAME_ENGINE=mock|mcp` in `.env.local`. With `harness`, if the
+harness `/health` fails the built-in mock engine answers the seller; with `mcp`, the same happens if no chat engine
+polled in the last 30s. Either way the demo never hangs.
 
 ## Reference module (game engine)
 
@@ -73,17 +74,17 @@ Then open `http://localhost:3000/games?start=pkg-seed-bottle`.
 
 ## Run against the harness
 
-The studio can run on Raqmi's real seller harness (`seller-harness/` on `feat/seller-harness`) instead of the mock.
+The studio runs on Raqmi's real seller harness (`seller-harness/` on `feat/seller-harness`) by default, with the mock as fallback.
 `src/lib/server/engines/harness-bridge.ts` maps studio actions to `/api/seller/{suggest,refine,generate,publish}`
 and renders results with the same cards as the mock.
 
 ```bash
 cd seller-harness && npm i && MOCK_OPENAI=true PORT=3001 npm start     # drop MOCK_OPENAI for live OpenAI
-cd app && CHAT_ENGINE=harness HARNESS_URL=http://localhost:3001 npm run dev
+cd app && npm run dev                                                   # CHAT_ENGINE defaults to harness, HARNESS_URL to :3001
 node scripts/smoke-harness.mjs http://localhost:3000                   # start -> publish -> feed -> play -> voucher
 ```
 
 If `/health` fails, new sessions use the mock and the first message says so. `/api/demo/status` reports
-`harnessUrl` and `harnessReachable`. Known harness gaps (worked around in the bridge): `sellerGoal` is frozen after
+`harnessUrl`, `harnessReachable`, `activeChatEngine` and `chatFallback`. Known harness gaps (worked around in the bridge): `sellerGoal` is frozen after
 suggest (survey answers go in as a refine message), and an overrides-only refine is a 400 (template picks also send
 "Use <Template>."). Restarting the harness loses sessions; the bridge re-suggests once on 404.

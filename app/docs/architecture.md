@@ -70,8 +70,8 @@ All in memory on `globalThis`: products, studio sessions, packages (with plays a
 
 | `CHAT_ENGINE` | New session engine | Fallback |
 | --- | --- | --- |
-| `mock` (default) | mock | none needed |
+| `harness` (default, also when unset) | `harness` if `{HARNESS_URL}/health` answers ok (healthy result cached 30 s, failure 5 s) | mock, with a note posted to the seller; the server logs the fallback once |
+| `mock` | mock | none needed |
 | `mcp` | `mcp` if an engine called `wait_for_seller_action` in the last 30 s | mock; an existing `mcp` session also switches to mock if the engine goes stale |
-| `harness` | harness bridge to `HARNESS_URL` (`/health` checked, cached 5 s) | mock, with a note posted to the seller |
 
 The engine is fixed per session at `start`, except the `mcp` to mock switch. Games: a template registered via `register_template` replaces the mock module for that id; if loading the module fails in the browser, the mock is used. `GAME_ENGINE` is only reported by `/api/demo/status`. Engine connected = polled within 30 s (`engineConnected`).
