@@ -40,9 +40,9 @@ cd ../app
 node scripts/smoke-harness.mjs http://localhost:3000
 ```
 
-- App documentation & routes: [`prototypes/app/README.md`](../app/README.md)
-- Engine integration & MCP handoff: [`prototypes/app/HANDOFF.md`](../app/HANDOFF.md)
-- Architecture, HTTP API & MCP reference: [`prototypes/app/docs/architecture.md`](../app/docs/architecture.md) · [`prototypes/app/docs/api.md`](../app/docs/api.md) · [`prototypes/app/docs/mcp.md`](../app/docs/mcp.md)
+- App documentation & routes: [`prototypes/app/README.md`](../prototypes/app/README.md)
+- Engine integration & MCP handoff: [`prototypes/app/HANDOFF.md`](../prototypes/app/HANDOFF.md)
+- Architecture, HTTP API & MCP reference: [`prototypes/app/docs/architecture.md`](../prototypes/app/docs/architecture.md) · [`prototypes/app/docs/api.md`](../prototypes/app/docs/api.md) · [`prototypes/app/docs/mcp.md`](../prototypes/app/docs/mcp.md)
 
 ---
 
@@ -56,7 +56,7 @@ node scripts/smoke-harness.mjs http://localhost:3000
 | Public GitHub repository | https://github.com/frankiekyt/Team_Bridge |
 | Build direction | AI-Native Products & Operations |
 | Screenshots | [`docs/screenshots/`](screenshots/) (mobile buyer feed & Seller Game Studio captures) |
-| Code assets | [`prototypes/app/`](../app/) (Next.js 16 hub, HTTP APIs, MCP servers, `perfect-fill@0.2.0.js` game module & smoke tests), [`prototypes/seller-harness/`](https://github.com/frankiekyt/Team_Bridge/tree/feat/seller-studio-integration-rebased/seller-harness) (live OpenAI Decisions + Responses engine), [`playables/`](https://github.com/frankiekyt/Team_Bridge/tree/feat/playables/playables) (game engine branch) |
+| Code assets | [`prototypes/app/`](../prototypes/app/) (Next.js 16 hub, HTTP APIs, MCP servers, `perfect-fill@0.2.0.js` game module & smoke tests), [`prototypes/seller-harness/`](https://github.com/frankiekyt/Team_Bridge/tree/feat/seller-studio-integration-rebased/seller-harness) (live OpenAI Decisions + Responses engine), [`playables/`](https://github.com/frankiekyt/Team_Bridge/tree/feat/playables/playables) (game engine branch) |
 | OSS & provenance declarations | Completed in [Section 9](#9-declarations-and-provenance) |
 
 ---
@@ -223,7 +223,7 @@ The user interface is **mobile-first** (designed for phone-sized vertical viewpo
 | **Codex** | **Used (build-time)** | Parallel multi-track development guided by `AGENTS.md`, `prototypes/app/HANDOFF.md`, and `prototypes/app/skills/*/SKILL.md` (with MCP contract resources); TypeScript scaffolding, test authoring, and automated smoke/replay checks. *(Not claimed as an untrusted runtime browser sandbox.)* |
 | **OpenAI Decisions API (`gpt-6-luna`)** | **Live at runtime** | `POST /v1/decisions` in `prototypes/seller-harness/src/decisionsClient.ts` for fail-closed policy safety and template/parameter routing. |
 | **OpenAI Responses API (`gpt-6.1-terra`)** | **Live at runtime** | `POST /v1/responses` (`strict: true` JSON Schema) in `prototypes/seller-harness/src/responsesClient.ts` for dynamic discovery, creative config, and guardrail guidance. |
-| **Game generation (`gpt-6.2-sol`, optional `gpt-image-2.6-flare`)** | **In `feat/playables`** | Playable game generation pipeline in Guru's `playables/` module. |
+| **Game generation (`gpt-6.2-sol`, optional `gpt-image-2.6-flare`)** | **In `feat/playables`** | Playable game generation pipeline in Guru's `submission/` module (was `playables/`). |
 | **Agents API / GPT-Live voice / ChatGPT commerce** | **Future (not live)** | Documented roadmap extensions only; not implemented in today's demo. |
 
 **Commerce integration boundary:** Real Shopee catalogue, voucher, Coins, Live, and checkout APIs are not connected. All products and vouchers in the demo are sample/simulated (`simulated: true`) with transparent labels and no real financial transactions.
@@ -288,7 +288,7 @@ Rewards are bounded by a merchant's approved campaign budget (for example, 100 �
 
 | Declaration | Verified details |
 |---|---|
-| Built exclusively during hackathon | Yes — all application code (`prototypes/app/`), AI seller harness (`prototypes/seller-harness/`), game engine (`playables/`), docs, tests, and journey diagrams were created on **5 December 2026** for the Sea × OpenAI Regional Codex Hackathon — Malaysia. |
+| Built exclusively during hackathon | Yes — all application code (`prototypes/app/`), AI seller harness (`prototypes/seller-harness/`), game engine (`submission/`), docs, tests, and journey diagrams were created on **5 December 2026** for the Sea × OpenAI Regional Codex Hackathon — Malaysia. |
 | Existing personal projects or pre-built code | **None.** |
 | Existing OSS libraries & frameworks (`prototypes/app/package.json`) | `next` (`16.5.0`, MIT), `react` / `react-dom` (`19.3.1`, MIT), `tailwindcss` (`4.3.3`, MIT), `radix-ui` (`1.8.2`, MIT), `ai` (`7.1.1`, Apache-2.0), `@ai-sdk/react` (`4.0.196`, Apache-2.0), `@assistant-ui/react` (`0.15.38`, MIT), `@assistant-ui/react-ai-sdk` (`1.4.25`, MIT), `@modelcontextprotocol/server` & `@modelcontextprotocol/client` (`2.4.0`, MIT), `mcp-handler` (`2.5.0`, Apache-2.0), `embla-carousel-react` (`8.6.0`, MIT), `motion` (`15.0.1`, MIT), `lucide-react` (`1.87.0`, ISC), `zod` (`4.6.7`, MIT), `class-variance-authority` (`0.7.1`, Apache-2.0), `clsx` (`2.1.1`, MIT), `tailwind-merge` (`3.7.3`, MIT). |
 | Existing OSS libraries (`prototypes/seller-harness/`) | Zero third-party runtime dependencies (Node.js native `fetch` / `node:http`); dev/build uses `typescript` (`~5.9.3`, Apache-2.0) and `tsx` (MIT). |

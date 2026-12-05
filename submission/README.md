@@ -8,7 +8,7 @@ Every product becomes a 20-second game. Shoppers play it, a mystery box reveals 
 
 ## Run locally
 ```bash
-cd playables
+cd submission
 npm install            # Playwright, used by the game tester
 npx playwright install chromium
 echo "OPENAI_API_KEY=sk-..." > .env

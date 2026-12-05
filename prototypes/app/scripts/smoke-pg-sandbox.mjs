@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Sandbox check for Playables (PG) games: generated game code must not run with the app's origin.
 // Usage: node scripts/smoke-pg-sandbox.mjs [baseUrl]   (default http://localhost:3000; app running, any GAME_ENGINE)
-// Needs Playwright + Chromium: uses the app's playwright if installed, else the one in the repo's playables/ folder
-// (cd playables && npm install). Set PLAYWRIGHT_BROWSERS_PATH if your Chromium lives elsewhere.
+// Needs Playwright + Chromium: uses the app's playwright if installed, else the one in the repo's submission/ folder
+// (cd submission && npm install). Set PLAYWRIGHT_BROWSERS_PATH if your Chromium lives elsewhere.
 //
 // Checks:
 //  1. headers: host page has CSP sandbox (no allow-same-origin) + connect-src 'none'; scripts are nosniff, inert as documents
@@ -18,10 +18,10 @@ const BASE = (process.argv[2] ?? 'http://localhost:3000').replace(/\/$/, '')
 const here = dirname(fileURLToPath(import.meta.url))
 
 function loadPlaywright() {
-  for (const from of [join(here, '..', 'package.json'), join(here, '..', '..', 'playables', 'package.json'), join(here, '..', '..', '..', 'playables', 'package.json')]) {
+  for (const from of [join(here, '..', 'package.json'), join(here, '..', '..', '..', 'submission', 'package.json'), join(here, '..', '..', 'submission', 'package.json')]) {
     try { return createRequire(from)('playwright') } catch { /* next */ }
   }
-  console.error('Playwright not found: npm install in playables/ (or the app).')
+  console.error('Playwright not found: npm install in submission/ (or the app).')
   process.exit(2)
 }
 

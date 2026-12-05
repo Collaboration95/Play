@@ -133,7 +133,7 @@ async function handle(jobId: string) {
   active.add(jobId)
   try {
     if (!(await playablesReachable(true))) {
-      failGeneration({ jobId, reason: `Game engine unreachable at ${playablesUrl()} (PLAYABLES_URL). Start the playables server (npm start in playables/) and retry.` })
+      failGeneration({ jobId, reason: `Game engine unreachable at ${playablesUrl()} (PLAYABLES_URL). Start the playables server (npm start in submission/) and retry.` })
       return
     }
     await build(claimed)
