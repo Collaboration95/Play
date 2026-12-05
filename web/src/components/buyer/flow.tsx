@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
   ArrowLeft,
+  ChevronUp,
+  SkipForward,
   Bell,
   CheckCircle2,
   ChevronRight,
@@ -31,7 +33,7 @@ import {
   XCircle,
 } from "lucide-react"
 
-import { BottleFill } from "@/components/game-visual"
+import { BottleFill, GameStage } from "@/components/game-visual"
 import { PhoneFrame } from "@/components/phone-frame"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -42,9 +44,8 @@ import { Separator } from "@/components/ui/separator"
 import { feed, formatPrice, templateById } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
-export const SCREENS = ["home", "rules", "playing", "win", "miss", "pdp"] as const
-export type Screen = (typeof SCREENS)[number]
-export const isScreen = (s: string): s is Screen => (SCREENS as readonly string[]).includes(s)
+import type { Screen } from "./screens"
+
 
 const campaign = feed[0] // Perfect Fill x 750ml Water Bottle
 const product = campaign.product
@@ -56,6 +57,36 @@ const MAX_TRIES = 3
 const VOUCHER_DAYS = 7
 
 const toMl = (level: number) => Math.round((level / TARGET) * 750)
+const accuracy = (level: number) => Math.max(0, Math.round(100 - (Math.abs(toMl(level) - 750) / 750) * 100))
+
+function NextGame() {
+  return (
+    <Button variant="ghost" className="w-full text-muted-foreground">
+      <SkipForward /> Next game: Cap Toss
+    </Button>
+  )
+}
+
+function ProductReveal() {
+  return (
+    <Card className="w-full flex-row items-center gap-3 p-2.5 text-left shadow-lg">
+      <div className={cn("flex size-12 items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br", product.gradient)}>
+        <BottleFill level={70} size="xs" />
+      </div>
+      <CardContent className="min-w-0 flex-1 px-0">
+        <p className="truncate text-sm font-semibold">{product.productName}</p>
+        <div className="mt-1 flex flex-wrap gap-1">
+          {product.productFeatures.map((f) => (
+            <Badge key={f} variant="secondary" className="px-1.5 text-[10px]">
+              {f}
+            </Badge>
+          ))}
+        </div>
+      </CardContent>
+      <p className="text-sm font-bold text-primary">{formatPrice(product.price)}</p>
+    </Card>
+  )
+}
 
 type Outcome = { level: number; tries: number }
 
@@ -85,6 +116,7 @@ export function BuyerFlow({ initial }: { initial: Screen }) {
           staticFrame={initial === "playing"}
           onStart={() => setScreen("playing")}
           onClose={() => setScreen("home")}
+          onShop={() => setScreen("pdp")}
           onFinish={finish}
         />
       )}
@@ -268,7 +300,11 @@ function HomeScreen({ onPlay }: { onPlay: () => void }) {
                       c.product.gradient
                     )}
                   >
-                    {c.product.emoji}
+                    {c.gameTemplate === "perfect-fill" ? (
+                      <BottleFill level={60} size="xs" />
+                    ) : (
+                      c.product.emoji
+                    )}
                     <span className="absolute right-1.5 bottom-1.5 flex size-6 items-center justify-center rounded-full bg-black/35 text-white">
                       <Play className="size-3 fill-current" />
                     </span>
@@ -285,9 +321,27 @@ function HomeScreen({ onPlay }: { onPlay: () => void }) {
           </div>
         </Card>
 
-        <p className="px-4 text-[11px] text-muted-foreground">
-          Tap a game to play instantly. Rules show on the first frame.
+        <p className="px-4 text-xs font-semibold tracking-wide text-primary uppercase">
+          Daily Discover
         </p>
+        <div className="grid grid-cols-2 gap-2 px-3">
+          {[
+            { n: "Stainless Tumbler 600ml", p: 42, e: "🥤", g: "from-amber-100 to-amber-200" },
+            { n: "Gym Duffel Bag", p: 59, e: "👜", g: "from-rose-100 to-rose-200" },
+            { n: "Running Cap", p: 25, e: "🧢", g: "from-lime-100 to-lime-200" },
+            { n: "Wireless Earbuds", p: 89, e: "🎧", g: "from-slate-100 to-slate-200" },
+          ].map((d) => (
+            <Card key={d.n} className="gap-0 overflow-hidden py-0">
+              <div className={cn("flex aspect-[4/3] items-center justify-center bg-gradient-to-br text-4xl", d.g)}>
+                {d.e}
+              </div>
+              <CardContent className="space-y-0.5 p-2">
+                <p className="truncate text-xs">{d.n}</p>
+                <p className="text-sm font-semibold text-primary">{formatPrice(d.p)}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       </div>
 
       {/* Bottom nav */}
@@ -325,12 +379,14 @@ function GameScreen({
   staticFrame,
   onStart,
   onClose,
+  onShop,
   onFinish,
 }: {
   mode: "rules" | "playing"
   staticFrame: boolean
   onStart: () => void
   onClose: () => void
+  onShop: () => void
   onFinish: (level: number) => void
 }) {
   const playing = mode === "playing"
@@ -370,8 +426,9 @@ function GameScreen({
   }, [playing, staticFrame, stop])
 
   return (
-    <div className="relative flex h-full flex-col bg-gradient-to-b from-sky-300 via-sky-400 to-emerald-500 text-white">
-      <StatusBar light />
+    <GameStage className="h-full text-white">
+     <div className="relative flex h-full flex-col">
+      <StatusBar />
       <div className="flex items-center justify-between px-3">
         <Button
           size="icon"
@@ -463,11 +520,20 @@ function GameScreen({
               <Button size="lg" className="h-12 w-full rounded-full text-base" onClick={onStart}>
                 <Gamepad2 /> Tap to start
               </Button>
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <button onClick={onShop} className="font-medium text-primary">
+                  Skip, just shop
+                </button>
+                <span className="flex items-center gap-1">
+                  <ChevronUp className="size-3.5" /> Swipe up for next game
+                </span>
+              </div>
             </CardContent>
           </Card>
         </div>
       )}
-    </div>
+     </div>
+    </GameStage>
   )
 }
 
@@ -527,6 +593,9 @@ function VoucherTicket({ value, label, muted = false }: { value: number; label: 
         <p className="text-xs text-muted-foreground">
           {product.productName} · valid {VOUCHER_DAYS} days
         </p>
+        <p className="text-[10px] text-muted-foreground">
+          1 per shopper · {reward.remaining} of {reward.quantity} left · sample, demo only
+        </p>
       </div>
       <span className="absolute top-1/2 -left-2 size-4 -translate-y-1/2 rounded-full bg-black/10" />
     </div>
@@ -555,18 +624,17 @@ function WinScreen({
           <X />
         </Button>
       </div>
-      <div className="relative flex flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
+      <div className="relative flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
         <h1 className="-rotate-3 text-4xl leading-none font-black text-white drop-shadow-[0_3px_0_rgba(124,45,18,0.8)]">
-          Challenge
-          <br />
-          completed!
+          Challenge completed!
         </h1>
         <div className="w-full -rotate-2">
           <VoucherTicket value={reward.value} label="Voucher" />
         </div>
         <Badge className="h-8 gap-1.5 rounded-full bg-white px-3 text-sm text-foreground shadow">
-          <CheckCircle2 className="size-4 text-success" /> You filled {toMl(level)}ml!
+          <CheckCircle2 className="size-4 text-success" /> You filled {toMl(level)}ml · {accuracy(level)}% accurate
         </Badge>
+        <ProductReveal />
       </div>
       <div className="relative space-y-2 bg-background/95 px-5 pt-4 pb-8">
         <Button size="lg" className="h-12 w-full rounded-full text-base" onClick={onClaim} disabled={claimed}>
@@ -581,9 +649,7 @@ function WinScreen({
         <Button size="lg" variant="outline" className="h-12 w-full rounded-full text-base" onClick={onShop}>
           <ShoppingBag /> Shop the product
         </Button>
-        <p className="text-center text-[11px] text-muted-foreground">
-          Shop the product claims it for you too.
-        </p>
+        <NextGame />
       </div>
     </div>
   )
@@ -622,9 +688,7 @@ function MissScreen({
         <h1 className="text-4xl font-black drop-shadow-[0_3px_0_rgba(12,74,110,0.8)]">
           {timedOut ? "Time's up!" : "So close!"}
         </h1>
-        <div className="scale-75">
-          <BottleFill level={Math.min(level, 100)} target={TARGET} />
-        </div>
+        <BottleFill level={Math.min(level, 100)} target={TARGET} size="sm" />
         <Badge className="h-8 gap-1.5 rounded-full bg-white px-3 text-sm text-foreground shadow">
           <XCircle className="size-4 text-destructive" />
           {timedOut ? "No pour stopped" : `${ml}ml, ${Math.abs(ml - 750)}ml ${ml > 750 ? "over" : "short"}`}
@@ -663,6 +727,7 @@ function MissScreen({
               Take it &amp; shop
             </Button>
           </div>
+          <NextGame />
         </CardContent>
       </Card>
     </div>
@@ -708,9 +773,7 @@ function ProductScreen({
             </div>
           </div>
           <div className="flex h-72 items-end justify-center pb-4">
-            <div className="scale-90">
-              <BottleFill level={70} target={TARGET} />
-            </div>
+            <BottleFill level={70} target={TARGET} size="sm" />
           </div>
           <Badge variant="secondary" className="absolute right-3 bottom-3 bg-white/80">
             1/8

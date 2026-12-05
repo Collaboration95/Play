@@ -1,6 +1,7 @@
 import { Suspense } from "react"
 
-import { BuyerFlow, isScreen } from "@/components/buyer/flow"
+import { BuyerFlow } from "@/components/buyer/flow"
+import { isScreen } from "@/components/buyer/screens"
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>
 
