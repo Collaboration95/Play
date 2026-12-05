@@ -1,5 +1,6 @@
 // Per-session queues. Actions flow seller -> engine (long-poll), events flow engine -> browser (subscribe).
 import type { QueuedSellerAction, SellerAction, StudioEvent } from '../contracts/studio'
+import { store } from './store'
 
 export interface GameBusEvent {
   seq: number
@@ -20,12 +21,13 @@ interface Bus {
   gameSeq: number
   game: GameBusEvent[]
   gameWaiters: Set<Waiter>
+  askWaiters: Set<Waiter>               // woken when a blocking ask_* card gets its answer
 }
 const g = globalThis as unknown as { __pcBus?: Bus }
 function bus(): Bus {
   return (g.__pcBus ??= {
     actionSeq: 0, actions: [], actionWaiters: new Set(), listeners: new Map(), backlog: new Map(),
-    gameSeq: 0, game: [], gameWaiters: new Set(),
+    gameSeq: 0, game: [], gameWaiters: new Set(), askWaiters: new Set(),
   })
 }
 export function resetBus() { g.__pcBus = undefined }
@@ -43,24 +45,55 @@ function waitOn(set: Set<Waiter>, timeoutMs: number) {
 
 export function pushAction(sessionId: string, action: SellerAction): QueuedSellerAction {
   const b = bus()
-  const q = { sessionId, seq: ++b.actionSeq, at: Date.now(), action }
+  const q: QueuedSellerAction = { sessionId, seq: ++b.actionSeq, at: Date.now(), action }
+  // A card answer for a pending ask_* card resolves that ask. The action still goes on the queue so in-process
+  // engines (onAction) see it; wait_for_seller_action skips it by default because the ask tool returns it.
+  if (action.type === 'card') {
+    const ask = store().asks.get(action.answer.cardId)
+    if (ask && !ask.answer && ask.sessionId === sessionId && ask.card.kind === action.answer.kind) {
+      ask.answer = action.answer
+      ask.answeredAt = q.at
+      q.awaitedBy = ask.requestId
+    }
+  }
   b.actions.push(q)
   if (b.actions.length > 500) b.actions.splice(0, b.actions.length - 500)
   wake(b.actionWaiters)
+  if (q.awaitedBy) wake(b.askWaiters)
   return q
 }
 
-/** Long-poll: actions with seq > since, optionally for one session. Resolves early when any arrive. */
-export async function waitForActions(opts: { sessionId?: string; since: number; timeoutMs: number }) {
+/**
+ * Long-poll: actions with seq > since, optionally for one session. Resolves early when any arrive.
+ * Actions answered through a blocking ask (awaitedBy set) are skipped unless includeAwaited; the cursor still moves past them.
+ */
+export async function waitForActions(opts: { sessionId?: string; since: number; timeoutMs: number; includeAwaited?: boolean }) {
   const b = bus()
-  const pick = () => b.actions.filter((a) => a.seq > opts.since && (!opts.sessionId || a.sessionId === opts.sessionId))
-  let found = pick()
+  const scan = () => b.actions.filter((a) => a.seq > opts.since && (!opts.sessionId || a.sessionId === opts.sessionId))
+  let seen = scan()
+  const keep = (l: QueuedSellerAction[]) => (opts.includeAwaited ? l : l.filter((a) => !a.awaitedBy))
+  let found = keep(seen)
   const deadline = Date.now() + Math.min(opts.timeoutMs, 25_000)
   while (!found.length && Date.now() < deadline) {
     await waitOn(b.actionWaiters, deadline - Date.now())
-    found = pick()
+    seen = scan()
+    found = keep(seen)
   }
-  return { actions: found, cursor: found.length ? found[found.length - 1].seq : Math.max(opts.since, 0) }
+  const skipped = seen.filter((a) => a.awaitedBy && !found.includes(a)).map((a) => ({ sessionId: a.sessionId, requestId: a.awaitedBy! }))
+  return { actions: found, cursor: seen.length ? seen[seen.length - 1].seq : Math.max(opts.since, 0), skippedAwaited: skipped }
+}
+
+/** Card answers queued for a session (still in the bus window), oldest first. */
+export function sessionActions(sessionId: string): QueuedSellerAction[] {
+  return bus().actions.filter((a) => a.sessionId === sessionId)
+}
+
+/** Wait until `done()` is true (re-checked whenever any ask is answered) or the timeout passes. */
+export async function waitForAsk(done: () => boolean, timeoutMs: number): Promise<boolean> {
+  const b = bus()
+  const deadline = Date.now() + Math.min(timeoutMs, 25_000)
+  while (!done() && Date.now() < deadline) await waitOn(b.askWaiters, deadline - Date.now())
+  return done()
 }
 
 /** In-process engines (mock) subscribe instead of polling. */

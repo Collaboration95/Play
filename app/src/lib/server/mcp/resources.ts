@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { ResourceTemplate, type McpServer } from '@modelcontextprotocol/server'
 import { store } from '../store'
+import { getProductContext, getSellerProfile } from '../seller-context'
 import { gameTool } from './schemas'
 
 const root = () => process.cwd()
@@ -99,6 +100,8 @@ export function registerChatResources(server: McpServer) {
   contractFile(server, 'chat-cards.ts', 'ChatCard / CardAnswer protocol between the seller UI and the chat engine. Read before show_card.')
   contractFile(server, 'harness-types.ts', 'GamePackage, SellerDraft, GameConfig, RewardRule, GenerationStep (vendored from seller-harness).')
   contractFile(server, 'studio.ts', 'SellerAction (what wait_for_seller_action returns) and StudioEvent (what your tools emit).')
+  contractFile(server, 'game-plan.ts', 'GamePlan (draft_game_plan / confirm_plan / submit_game_plan), PlanIssue, GenerationJob, EngineEvent.')
+  contractFile(server, 'seller-context.ts', 'ProductContext, SellerProfile, SellerSessionContext (get_session_context).')
   textResource(server, 'studio-phases.md', 'contract://studio-phases.md', 'Which card to show in which studio phase.', 'text/markdown', () => STUDIO_PHASES_MD)
   textResource(server, 'products.json', 'fixtures://products.json', 'Demo products (ProductItem) available to sellers.', 'application/json',
     () => json([...store().products.values()]))
@@ -116,6 +119,35 @@ export function registerChatResources(server: McpServer) {
       const id = String(vars.sessionId)
       const s = store().sessions.get(id)
       return { contents: [{ uri: u.href, mimeType: 'application/json', text: s ? json(s) : json({ error: `Unknown sessionId ${id}` }) }] }
+    },
+  )
+  server.registerResource(
+    'seller-profile',
+    new ResourceTemplate('seller://profile/{shopId}', {
+      list: () => ({
+        resources: [...store().sellers.values()].map((p) => ({
+          uri: `seller://profile/${p.shopId}`, name: `seller ${p.shopName}`, mimeType: 'application/json',
+        })),
+      }),
+    }),
+    { description: 'SellerProfile for a shop: tier, audience, past campaigns, voucherNorms.', mimeType: 'application/json' },
+    async (u, vars) => ({ contents: [{ uri: u.href, mimeType: 'application/json', text: json(getSellerProfile(String(vars.shopId))) }] }),
+  )
+  server.registerResource(
+    'product',
+    new ResourceTemplate('product://{productId}', {
+      list: () => ({
+        resources: [...store().products.values()].map((p) => ({
+          uri: `product://${p.productId}`, name: p.productName, mimeType: 'application/json',
+        })),
+      }),
+    }),
+    { description: 'ProductContext for a product: price, features, specs, variants, stock, rating.', mimeType: 'application/json' },
+    async (u, vars) => {
+      const id = String(vars.productId)
+      let text: string
+      try { text = json(getProductContext(id)) } catch { text = json({ error: `Unknown productId ${id}` }) }
+      return { contents: [{ uri: u.href, mimeType: 'application/json', text }] }
     },
   )
   skillPrompt(server, 'integrate-chat-engine', 'chat-engine', 'How to connect a seller chat engine to this app (runtime loop, card rules, testing).')

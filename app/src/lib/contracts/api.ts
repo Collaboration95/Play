@@ -45,10 +45,10 @@ export interface VouchersResponse { vouchers: Voucher[] }
 // POST /api/demo/reset -> { ok: true }
 // GET  /api/demo/status
 export interface DemoStatusResponse {
-  chatEngine: 'mock' | 'mcp' | 'harness'; chatEngineConnected: boolean
+  chatEngine: 'mock' | 'mcp' | 'harness'            // CHAT_ENGINE (default harness). No mock fallback.
+  chatEngineConnected: boolean                       // the configured engine can serve a turn now
   harnessUrl?: string; harnessReachable?: boolean   // set when chatEngine is 'harness'
-  activeChatEngine: 'mock' | 'mcp' | 'harness'      // engine a new session gets now
-  chatFallback: boolean                              // true when activeChatEngine is the mock standing in for chatEngine
+  chatEngineError?: string                           // seller-facing reason when not connected (same text as the 503)
   gameEngine: 'mock' | 'mcp'; gameEngineConnected: boolean
   packages: number; plays: number
 }
@@ -59,6 +59,8 @@ export interface DemoStatusResponse {
 // Response: AI SDK UI message stream (createUIMessageStreamResponse). One assistant message per turn containing:
 //   text parts (assistant copy) and data parts: data-card (ChatCard), data-draft ({draft, phase}),
 //   data-preview (GamePackage), data-published ({packageId, feedPosition}). See StudioDataParts in ./studio.
-// The stream closes when the engine calls end_turn, or after 60 s.
+// The stream closes when the engine calls end_turn (ask_* tools end the turn after their card), or after 60 s.
+// 503 { error, code: 'chat_engine_unreachable', retryable: true } when the session's chat engine is unavailable
+// (harness /health failing, or no MCP engine polled in 30 s). There is no mock fallback; retry later.
 export type { StudioChatBody, StudioDataParts, SellerAction } from './studio'
 export type { GamePackage }
