@@ -9,7 +9,7 @@ const entries = [
     href: "/seller-centre",
     eyebrow: "Seller",
     title: "Seller Centre",
-    description: "Open Game Studio, pick a product and let AI build and publish a playable game.",
+    description: "Open Shopee Play, pick a product and let AI build and publish a playable game.",
     icon: Store,
     className: "bg-slate-900 text-white",
     iconClass: "bg-white/10 text-orange-400",
@@ -32,7 +32,7 @@ export default function Home() {
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-6 px-5 py-10">
       <div className="space-y-2">
         <Badge variant="secondary">Hackathon demo</Badge>
-        <h1 className="text-3xl font-bold tracking-tight">Playable Commerce</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Shopee Play</h1>
         <p className="text-muted-foreground">Turn every product into a playable shopping game.</p>
       </div>
 

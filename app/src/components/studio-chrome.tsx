@@ -18,7 +18,7 @@ export function StudioHeader({ onBack, backHref }: { onBack?: () => void; backHr
           <ArrowLeft className="size-5" />
         </Button>
       )}
-      <h1 className="flex-1 text-base font-semibold">Game Studio</h1>
+      <h1 className="flex-1 text-base font-semibold">Shopee Play</h1>
       <Button variant="ghost" size="icon" aria-label="More">
         <MoreHorizontal className="size-5" />
       </Button>
