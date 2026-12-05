@@ -27,7 +27,7 @@ import { Separator } from "@/components/ui/separator"
 import type { UIProduct } from "@/lib/contracts/api"
 import type { Voucher } from "@/lib/contracts/buyer"
 import { api } from "@/lib/game/api"
-import { products as sampleProducts } from "@/lib/mock-data"
+import { products as sampleProducts, shops } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
 import { StatusBar } from "./chrome"
@@ -137,6 +137,9 @@ export function ProductScreen({
   const look = productLook(product.productId)
   const meta = productMeta(product.productId)
   const seller = product.seller ?? look.seller
+  // Mall badge only for Shopee Mall shops (seed shop tier); products published in the demo have no tier.
+  const shopId = sampleProducts.find((x) => x.productId === product.productId)?.shopId
+  const isMall = shops.find((s) => s.shopId === shopId)?.tier === "Mall"
   const currency = product.currency ?? "MYR"
   const applied: Applied | null = voucher
     ? {
@@ -215,7 +218,7 @@ export function ProductScreen({
         <div className="space-y-2 bg-background px-4 py-3">
           <div className="flex items-start gap-2">
             <p className="flex-1 font-semibold">
-              <Badge className="mr-1.5 h-5 rounded-sm px-1 align-middle text-[10px]">Mall</Badge>
+              {isMall && <Badge className="mr-1.5 h-5 rounded-sm px-1 align-middle text-[10px]">Mall</Badge>}
               {product.productName}
             </p>
             <button onClick={() => setLiked((l) => !l)} aria-label="Like">
@@ -297,7 +300,7 @@ export function ProductScreen({
         <div className="mt-2 space-y-3 bg-background px-4 py-3 text-sm">
           <Row icon={Truck} label="Free shipping" detail="Receive by 9 to 11 Dec" />
           <Separator />
-          <Row icon={Store} label={seller} detail="Mall seller · replies in 1 hr" />
+          <Row icon={Store} label={seller} detail={`${isMall ? "Mall seller" : "Preferred seller"} · replies in 1 hr`} />
           <Separator />
           <div className="flex flex-wrap gap-1.5">
             {product.productFeatures.map((f) => (

@@ -51,6 +51,8 @@ import type { PlayStatusResponse } from "@/lib/contracts/api"
 import type { FeedItem } from "@/lib/contracts/buyer"
 import type { CompleteResponse, GameEvent } from "@/lib/contracts/game-context"
 import { api } from "@/lib/game/api"
+import { pgGameOf } from "@/lib/game/pg"
+import { HERO_GAME } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
 import { StatusBar } from "./chrome"
@@ -391,6 +393,7 @@ export function GamesFeed({ start }: { start?: string }) {
                   onPlay={() => setInstant((s) => ({ ...s, [i]: true }))}
                   onPeek={() => setPeek(it)}
                   onNext={() => goTo(Math.min(i + 1, items.length - 1))}
+                  onNavigate={(dir) => goTo(Math.max(0, Math.min(i + dir, items.length - 1)))}
                   onEvent={onEvent(i)}
                   onResult={onResult(i)}
                 />
@@ -428,6 +431,16 @@ export function GamesFeed({ start }: { start?: string }) {
   )
 }
 
+/** Intro title for a slide: the plan's templateParams.title/subtitle, else the pitch copy for the hero Perfect Fill. */
+function gameIntro(pkg: FeedItem["pkg"]): { title: string; subtitle?: string } | null {
+  const tp = pkg.gameConfig.templateParams
+  const title = typeof tp.title === "string" && tp.title.trim() ? tp.title : undefined
+  const subtitle = typeof tp.subtitle === "string" && tp.subtitle.trim() ? tp.subtitle : undefined
+  if (title) return { title, subtitle }
+  if (pkg.gameTemplate === "perfect-fill" && !pgGameOf(pkg)) return { title: HERO_GAME.title, subtitle: HERO_GAME.subtitle }
+  return null
+}
+
 function Slide({
   item,
   next,
@@ -440,6 +453,7 @@ function Slide({
   onPlay,
   onPeek,
   onNext,
+  onNavigate,
   onEvent,
   onResult,
 }: {
@@ -454,6 +468,7 @@ function Slide({
   onPlay: () => void
   onPeek: () => void
   onNext: () => void
+  onNavigate: (dir: 1 | -1) => void
   onEvent: (e: GameEvent) => void
   onResult: (r: CompleteResponse) => void
 }) {
@@ -466,6 +481,7 @@ function Slide({
   const [shared, setShared] = useState(false)
   const [auto, setAuto] = useState(AUTO_START)
   const done = exhausted(status)
+  const intro = gameIntro(pkg)
 
   // Countdown shown on the Play button; GameHost runs the real 5s auto-start timer.
   useEffect(() => {
@@ -493,6 +509,12 @@ function Slide({
             </Badge>
             {status && <TriesBadge status={status} />}
           </div>
+          {intro && (
+            <div className={cn("px-4 pt-3 transition-opacity", playing && "opacity-0")} data-slot="game-intro">
+              <h2 className="text-2xl leading-tight font-extrabold tracking-tight text-slate-900 drop-shadow-sm">{intro.title}</h2>
+              {intro.subtitle && <p className="mt-0.5 text-sm font-medium text-slate-700">{intro.subtitle}</p>}
+            </div>
+          )}
 
           {/* The game itself: attract mode in this slot, full screen once started. */}
           <div className={cn(playing ? "absolute inset-0 z-30" : "relative flex-1 pr-14 pl-4")}>
@@ -507,6 +529,7 @@ function Slide({
                 autoStartMs={done ? 864e5 : instant ? 0 : AUTO_START * 1000}
                 onEvent={onEvent}
                 onResult={onResult}
+                onNavigate={onNavigate}
                 className="aspect-auto h-full"
               />
             )}

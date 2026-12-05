@@ -15,7 +15,7 @@ import type { ProductsResponse, UIProduct } from "@/lib/contracts/api"
 import type { CardAnswer, ChatCard } from "@/lib/contracts/chat-cards"
 import type { GamePackage } from "@/lib/contracts/harness-types"
 import type { SellerAction, StudioChatBody, StudioDataParts, StudioPhase } from "@/lib/contracts/studio"
-import { formatPrice, products as mockProducts, templates as mockTemplates } from "@/lib/mock-data"
+import { DEFAULT_SELLER_GOAL, formatPrice, products as mockProducts, templates as mockTemplates } from "@/lib/mock-data"
 
 import { ChatCardView } from "./cards"
 import { PreviewCard } from "./cards/preview"
@@ -28,7 +28,7 @@ import { planFromDraft } from "./plan"
 export type StudioMessage = UIMessage<unknown, StudioDataParts>
 type Part = StudioMessage["parts"][number]
 
-const DEFAULT_GOAL = "Help me turn this product into a playable game."
+const DEFAULT_GOAL = DEFAULT_SELLER_GOAL
 
 function useProduct(productId: string): UIProduct {
   const fallback = useMemo<UIProduct>(() => {

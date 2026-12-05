@@ -52,9 +52,9 @@ const META: Record<string, Meta> = {
     endsIn: "Ends in 5d", rating: "4.8", sold: "1.1k sold",
   },
   "case-001": {
-    tag: "Just for fun", playingNow: "57 playing now", likes: "390", comments: "18",
+    tag: "Hot pick", playingNow: "57 playing now", likes: "390", comments: "18",
     friends: ["RZ"], friendsLine: "Rizal played this", topScore: "Top score 3 of 3",
-    endsIn: "Always on", rating: "4.7", sold: "860 sold",
+    endsIn: "Ends in 3d", rating: "4.7", sold: "860 sold",
   },
 }
 
