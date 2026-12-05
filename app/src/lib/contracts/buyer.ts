@@ -27,3 +27,15 @@ export interface TemplateInfo {
   deterministic: boolean
   source: 'mock' | 'engine'
 }
+
+/** A Playables (PG SDK) hand-made game, listed next to the templates when GAME_ENGINE=playables. Not a plan templateId:
+ *  build one with any registered templateId plus mechanicParams.pgSlug = slug. Runs in the PG iframe adapter. */
+export interface PgTemplateInfo {
+  id: `pg:${string}`
+  version: string               // 'feat/playables@<sha>'
+  mechanic: string
+  moduleUrl: null
+  deterministic: false          // no replay; /api/complete applies score + timing caps instead
+  source: 'playables'
+  pg: { slug: string; title: string; howTo?: string; mechanic?: string; music?: string; target: number; productId?: string; scriptUrl: string }
+}

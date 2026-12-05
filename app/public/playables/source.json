@@ -1,0 +1,6 @@
+{
+  "source": "origin/feat/playables",
+  "sha": "ad2a683560a1a5ad91414a5251db02adbad122c6",
+  "paths": { "sdk/pg.js": "playables/web/sdk/pg.js", "games/<slug>/": "playables/games/<slug>/ (hidden games skipped)" },
+  "note": "Read-only copies. Re-copy from the source branch; do not edit here."
+}

@@ -33,7 +33,7 @@ export function initGameServer(server: McpServer) {
 
   server.registerTool('list_templates', {
     title: 'List templates',
-    description: 'List registered templates (id, version, mechanic, moduleUrl, deterministic, source mock|engine). Use to check what is live.',
+    description: 'List registered templates (id, version, mechanic, moduleUrl, deterministic, source mock|engine). With GAME_ENGINE=playables also the hand-made Playables games (id pg:<slug>, source playables, pg {slug,title,howTo,target,scriptUrl}); those are not plan templateIds: build one with any registered templateId + mechanicParams.pgSlug.',
     inputSchema: z.object({}),
   }, run(() => gameTool('listTemplates')))
 
@@ -134,9 +134,20 @@ export function initGameServer(server: McpServer) {
 
   server.registerTool('register_game', {
     title: 'Register generated game',
-    description: 'Attach the built game to a job. Optional moduleUrl (/games/{template}@{version}.js) registers that module version as the template first. The GamePackage is built from the plan unless you pass gamePackage. Returns packageId and validate_package results. Then call set_preview({ jobId }).',
+    description: 'Attach the built game to a job. kind "module" (default): optional moduleUrl (/games/{template}@{version}.js) registers that module version as the template first; the GamePackage is built from the plan unless you pass gamePackage. kind "pg": a Playables (PG SDK) game script, pg { slug, scriptUrl (/playables/... or /api/play/pg/...), sdkUrl?, meta { target (raw points to beat), maxScore?, title?, howTo?, mechanic?, music? } }; the package is built from the plan and plays in the PG iframe adapter, wins are verified as score >= target with timing and score caps (no replay). Returns packageId and validate_package results. Then call set_preview({ jobId }).',
     inputSchema: z.object({
       jobId: z.string().min(1),
+      kind: z.enum(['module', 'pg']).optional().describe('Default module.'),
+      pg: z.object({
+        slug: z.string().regex(/^[\w-]{1,80}$/),
+        scriptUrl: z.string().min(1).describe('Same-origin game.js path: /playables/games/<slug>/game.js or /api/play/pg/<file>.js'),
+        sdkUrl: z.string().optional().describe('Default /playables/sdk/pg.js'),
+        meta: z.object({
+          target: z.number().int().positive().optional().describe('meta.target; defaults to plan.target'),
+          maxScore: z.number().int().positive().optional().describe('Plausibility cap; default 3 x target'),
+          title: z.string().optional(), howTo: z.string().optional(), mechanic: z.string().optional(), music: z.string().optional(),
+        }),
+      }).optional().describe('Required when kind is pg.'),
       moduleUrl: z.string().min(1).optional(),
       gamePackage: gamePackage.optional(),
       meta: z.object({

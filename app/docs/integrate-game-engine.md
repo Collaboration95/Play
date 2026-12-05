@@ -128,9 +128,8 @@ histogram exclude rejected plays. `wait_for_game_events` long-polls the same bus
    the full inputs log and `durationMs`. Envelope `v: 1`, `seq` without gaps.
 3. Register: `register_template { descriptor, moduleUrl }` (or via `register_game { moduleUrl }` for a job). Check with
    `list_templates` (`source: 'engine'`), `validate_package`, `simulate_play`.
-4. Reference: `public/games/perfect-fill@0.2.0.js`. Wrap existing Playables (PG SDK, iframe) games in a GameModule
-   that mounts an iframe and maps its postMessages; map raw score to 0-100 so beating `meta.target` =
-   `reward.minScoreToWin`.
+4. Reference: `public/games/perfect-fill@0.2.0.js`. Playables (PG SDK) games need no module: use `GAME_ENGINE=playables`
+   or `register_game { kind: 'pg' }` (`docs/playables.md`).
 
 Template registrations are kept in the app store; re-register if the store is reset (`POST /api/demo/reset`).
 
@@ -156,11 +155,13 @@ Then open `http://localhost:3000/games?start=pkg-seed-bottle`.
 
 ## Coming from feat/playables (notes for Guru)
 
-`origin/feat/playables` @ 2ab73bd and this game MCP differ in four places. An adapter is in progress (GAME_ENGINE=playables, see `docs/playables.md` once merged); until then:
+`origin/feat/playables` @ ad2a683 runs as is: start his server and the app with `GAME_ENGINE=playables`. Full mapping,
+verification rules and open gaps: `docs/playables.md`.
 
 | feat/playables | App game layer | Handling |
 | --- | --- | --- |
-| Classic scripts `PG.start({meta, init, update, draw, onDown...})` after `sdk/pg.js`, host via `parent.postMessage({source:'pg', ...})` | ESM `GameModule.mount(el, emit)` (`docs/game-modules.md`) | PG iframe adapter in GameHost maps `pg` messages to the v:1 game events; your game format stays as is |
-| Score ~100-800 vs `meta.target`, no replay | Score 0-100, server replay via `replay()` | `GamePlan.target` carries score units; pg wins are `score >= target` with sanity caps; replay is the open gap |
-| `products.json`: id, title, shop, price, sold, color, accent, logoText, variants[{name,color}], photo, blurb | `ProductContext` (`contracts/seller-context.ts`) | Optional `shop`, `color`, `accent`, `logoText`, `colorVariants`, `photo`, `blurb` added; read with `get_game_plan` |
-| `POST /api/generate` (product + free-text prompt) -> `GET /api/jobs/:id` | `wait_for_game_plan` -> `update_build_progress` -> `register_game` -> `set_preview(jobId)` | `GamePlan.sellerPrompt`, `mechanic`, `music`, `design.*` carry your generator inputs; a bridge polls your server and calls these tools |
+| Classic scripts `PG.start({meta, init, update, draw, onDown...})` after `sdk/pg.js`, host via `parent.postMessage({source:'pg', ...})` | ESM `GameModule.mount(el, emit)` (`docs/game-modules.md`) | PG iframe adapter (`src/lib/game/pg-module.ts`, `public/playables/host.html`) maps `pg` messages to the v:1 game events; `register_game` takes `kind: 'pg'`; your game format stays as is |
+| Score ~100-800 vs `meta.target`, no replay | Score 0-100, server replay via `replay()` | Win = raw `score >= target`; `verifiedScore` is mapped to 0-100 so beating target = `reward.minScoreToWin`; caps: >= 15 s server-measured, <= 30 s after start, score <= `maxScore` (3 x target); replay is the open gap |
+| `products.json`: id, title, shop, price, sold, color, accent, logoText, variants[{name,color}], photo, blurb | `ProductContext` (`contracts/seller-context.ts`) | Optional `shop`, `color`, `accent`, `logoText`, `colorVariants`, `photo`, `blurb`; `pgProductFrom()` fills defaults and becomes `PG_PRODUCT` |
+| `POST /api/generate` (catalogue `productId` + prompt) -> `GET /api/jobs/:id` | `wait_for_game_plan` -> `update_build_progress` -> `register_game` -> `set_preview(jobId)` | In-process bridge (`engines/playables-bridge.ts`) does this loop against `PLAYABLES_URL`; closest catalogue product + our product as `body.product`; no fallback when unreachable |
+| Hand-made games with `meta.json`, one game per product | Templates | Listed as `pg:<slug>` in `/api/templates` / `list_templates`; pick with `mechanicParams.pgSlug`; publishing retires the product's previous live game |

@@ -3,7 +3,7 @@
 // Generation-job and analytics entry points at the bottom wrap ../jobs.ts and ../analytics.ts (game worktree).
 import type { TemplateDescriptor, GameContextSnapshot, CompleteResponse, InputEvent } from '../../contracts/game-context'
 import type { GamePackage } from '../../contracts/harness-types'
-import type { TemplateInfo } from '../../contracts/buyer'
+import type { PgTemplateInfo, TemplateInfo } from '../../contracts/buyer'
 import type { BuildStage, GenerationJob, PlanIssue } from '../../contracts/game-plan'
 import { templates as TEMPLATE_IDS, type GameTemplate } from '../../contracts/harness-types'
 import '../fixtures'
@@ -17,6 +17,7 @@ import {
   type RegisterGameInput, type StoredJob,
 } from '../jobs'
 import { getPlayEvents as analyticsPlayEvents, getResults as analyticsResults } from '../analytics'
+import { pgTemplates } from '../engines/playables-bridge'
 
 function findPackage(packageId: string): GamePackage {
   const e = store().packages.get(packageId)
@@ -44,8 +45,10 @@ export async function registerTemplate(input: { descriptor: TemplateDescriptor; 
   return { ok: true, template, replay }
 }
 
-export function listTemplates(): TemplateInfo[] {
-  return [...store().templates.values()]
+/** Registered templates, plus the vendored Playables hand-made games (`pg:<slug>`, source 'playables') when
+ *  GAME_ENGINE=playables. pg entries are not plan templateIds: pick one with mechanicParams.pgSlug. */
+export function listTemplates(): (TemplateInfo | PgTemplateInfo)[] {
+  return [...store().templates.values(), ...pgTemplates()]
 }
 
 export function getGameContext(input: { packageId?: string; playId?: string }): GameContextSnapshot {
@@ -208,7 +211,7 @@ export function updateGameBuildProgress(input: { jobId: string; stage: BuildStag
 /** Register the generated game for a job: optional new module version + the GamePackage (built from the plan unless given). */
 export async function registerGeneratedGame(input: { jobId: string } & RegisterGameInput) {
   store().engineSeen.game = Date.now()
-  const r = await registerGame(input.jobId, { moduleUrl: input.moduleUrl, gamePackage: input.gamePackage, meta: input.meta })
+  const r = await registerGame(input.jobId, { kind: input.kind, pg: input.pg, moduleUrl: input.moduleUrl, gamePackage: input.gamePackage, meta: input.meta })
   const check = validatePackage({ gamePackage: r.gamePackage })
   return { ...r, validation: check }
 }

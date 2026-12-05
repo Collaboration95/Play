@@ -1,0 +1,10 @@
+{
+  "slug": "umbrella-pop",
+  "productId": "umbrella-navy",
+  "title": "Umbrella Pop",
+  "howTo": "Tap to pop the umbrella when rain hits!",
+  "mechanic": "tap",
+  "target": 320,
+  "music": "bouncy",
+  "order": 12
+}

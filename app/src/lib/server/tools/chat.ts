@@ -121,11 +121,19 @@ export function publishGame(input: { sessionId: string; gamePackage?: GamePackag
   if (!source) throw new ToolError('Pass gamePackage or jobId')
   const pkg: GamePackage = { ...source, status: 'published', approvedBySeller: true }
   const st = store()
+  // One live game per product (as in feat/playables): the previous live package for this product leaves the feed
+  // (status back to 'validated'); its in-flight plays still complete and its vouchers stay valid.
+  const replaced: string[] = []
+  for (const [id, e] of st.packages) {
+    if (id === pkg.id || e.pkg.productId !== pkg.productId || e.pkg.status !== 'published') continue
+    st.packages.set(id, { ...e, pkg: { ...e.pkg, status: 'validated' } })
+    replaced.push(id)
+  }
   st.packages.set(pkg.id, { pkg, plays: 0, publishedAt: Date.now(), seed: false })
   st.budgets.set(pkg.id, { packageId: pkg.id, remaining: pkg.reward.type === 'voucher' ? pkg.reward.quantity : 0, perBuyerCap: input.perBuyerCap ?? 1 })
   s.phase = 'published'
   emit(s.sessionId, { type: 'published', packageId: pkg.id, feedPosition: 0 })
-  return { ok: true, packageId: pkg.id, feedPosition: 0, feedUrl: `/games?start=${pkg.id}` }
+  return { ok: true, packageId: pkg.id, feedPosition: 0, feedUrl: `/games?start=${pkg.id}`, replaced }
 }
 
 export function endTurn(input: { sessionId: string }) {

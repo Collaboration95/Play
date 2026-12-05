@@ -5,6 +5,8 @@
 //   samples events to POST /api/play/{playId}/events (max 1/s, hints come back as host.hint),
 //   and on game.ended POSTs /api/complete. The server verdict is the only result; the host never decides a win.
 // - 'preview': local PlaySession ('preview-...'), no server calls, shows a local preview result.
+// Playables (PG SDK) packages (templateParams.runtime 'pg', see lib/game/pg.ts) mount through the PG iframe adapter
+// (lib/game/pg-module.ts) instead of the template registry; everything else is the same.
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Loader2, RotateCcw } from "lucide-react"
 
@@ -12,6 +14,8 @@ import type { PlayEventsRequest } from "@/lib/contracts/api"
 import type { CompleteResponse, GameEvent, HostCommand, PlaySession } from "@/lib/contracts/game-context"
 import type { GamePackage } from "@/lib/contracts/harness-types"
 import { api, ApiError } from "@/lib/game/api"
+import { normalizePgScore, pgGameOf } from "@/lib/game/pg"
+import { createPgModule } from "@/lib/game/pg-module"
 import { resolveGameModule } from "@/lib/game/registry"
 import { cn } from "@/lib/utils"
 
@@ -22,6 +26,9 @@ export type GameHostProps = {
   active?: boolean
   onResult?: (r: CompleteResponse) => void
   onEvent?: (e: GameEvent) => void
+  /** Playables games only: vertical swipe inside the game frame outside play (1 = next, -1 = previous). The frame
+   *  swallows touch events, so a feed that scrolls by swipe needs this to move on. */
+  onNavigate?: (dir: 1 | -1) => void
   className?: string
 }
 
@@ -58,6 +65,7 @@ export function GameHost({
   active = true,
   onResult,
   onEvent,
+  onNavigate,
   className,
 }: GameHostProps) {
   const mountEl = useRef<HTMLDivElement>(null)
@@ -68,9 +76,9 @@ export function GameHost({
   const pausedRef = useRef(false)
   const seenHints = useRef(new Set<string>())
   const sampler = useRef<{ buf: Sample[]; last: number; timer?: ReturnType<typeof setTimeout> }>({ buf: [], last: 0 })
-  const cbs = useRef({ onResult, onEvent })
+  const cbs = useRef({ onResult, onEvent, onNavigate })
   useEffect(() => {
-    cbs.current = { onResult, onEvent }
+    cbs.current = { onResult, onEvent, onNavigate }
   })
 
   const [moduleReady, setModuleReady] = useState(false)
@@ -126,10 +134,13 @@ export function GameHost({
       sampler.current.buf = []
       if (mode === "preview") {
         const min = sess.pkg.reward.minScoreToWin
+        const pg = pgGameOf(sess.pkg)
+        // pg games end with raw points; map them like the server does (raw >= target <=> score >= min).
+        const score = pg ? normalizePgScore(ended.score, pg, min) : ended.score
         const local: CompleteResponse = {
           playId: sess.playId,
-          verifiedOutcome: ended.outcome === "completed" && ended.score >= min ? "win" : "lose",
-          verifiedScore: ended.score,
+          verifiedOutcome: ended.outcome === "completed" && score >= min ? "win" : "lose",
+          verifiedScore: score,
           reward: { status: "none", label: sess.pkg.reward.displayLabel, simulated: true },
         }
         setPreview(local)
@@ -213,7 +224,8 @@ export function GameHost({
     const el = mountEl.current
     if (!el) return
     setPhase("loading")
-    resolveGameModule(pkg.gameTemplate)
+    const pg = pgGameOf(pkg)
+    ;(pg ? Promise.resolve(createPgModule(pg, { onNavigate: (dir) => cbs.current.onNavigate?.(dir) })) : resolveGameModule(pkg.gameTemplate))
       .then((mod) => {
         if (cancelled) return
         const inner = document.createElement("div")
