@@ -44,6 +44,8 @@ import { Separator } from "@/components/ui/separator"
 import { feed, formatPrice, templateById } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
+import { StatusBar } from "./chrome"
+import { FeedScreen } from "./feed"
 import type { Screen } from "./screens"
 
 
@@ -59,9 +61,9 @@ const VOUCHER_DAYS = 7
 const toMl = (level: number) => Math.round((level / TARGET) * 750)
 const accuracy = (level: number) => Math.max(0, Math.round(100 - (Math.abs(toMl(level) - 750) / 750) * 100))
 
-function NextGame() {
+function NextGame({ onClick }: { onClick?: () => void }) {
   return (
-    <Button variant="ghost" className="w-full text-muted-foreground">
+    <Button variant="ghost" className="w-full text-muted-foreground" onClick={onClick}>
       <SkipForward /> Next game: Cap Toss
     </Button>
   )
@@ -108,7 +110,17 @@ export function BuyerFlow({ initial }: { initial: Screen }) {
 
   return (
     <PhoneFrame>
-      {screen === "home" && <HomeScreen onPlay={() => setScreen("rules")} />}
+      {screen === "home" && <HomeScreen onPlay={() => setScreen("feed")} />}
+      {(screen === "feed" || screen === "feed-next" || screen === "peek") && (
+        <FeedScreen
+          startIndex={screen === "feed-next" ? 1 : 0}
+          staticFrame={initial === screen}
+          peekOpen={initial === "peek" && screen === "peek"}
+          onPlay={() => setScreen("playing")}
+          onShop={() => setScreen("pdp")}
+          onClose={() => setScreen("home")}
+        />
+      )}
       {(screen === "rules" || screen === "playing") && (
         <GameScreen
           key={`${screen}-${outcome.tries}`}
@@ -130,6 +142,7 @@ export function BuyerFlow({ initial }: { initial: Screen }) {
             setScreen("pdp")
           }}
           onClose={() => setScreen("home")}
+          onNext={() => setScreen("feed-next")}
         />
       )}
       {screen === "miss" && (
@@ -146,6 +159,7 @@ export function BuyerFlow({ initial }: { initial: Screen }) {
             setScreen("pdp")
           }}
           onClose={() => setScreen("home")}
+          onNext={() => setScreen("feed-next")}
         />
       )}
       {screen === "pdp" && (
@@ -159,28 +173,6 @@ export function BuyerFlow({ initial }: { initial: Screen }) {
 /* Shared chrome                                                       */
 /* ------------------------------------------------------------------ */
 
-function StatusBar({ light = false }: { light?: boolean }) {
-  return (
-    <div
-      className={cn(
-        "flex h-9 shrink-0 items-center justify-between px-6 text-[13px] font-semibold",
-        light ? "text-white" : "text-foreground"
-      )}
-    >
-      <span>9:41</span>
-      <span className="flex items-center gap-1">
-        <span className="flex items-end gap-px">
-          {[2, 3, 4, 5].map((h) => (
-            <span key={h} className="w-[3px] rounded-sm bg-current" style={{ height: h * 2 }} />
-          ))}
-        </span>
-        <span className="ml-1 h-[11px] w-[22px] rounded-[3px] border border-current p-px">
-          <span className="block h-full w-3/4 rounded-[1px] bg-current" />
-        </span>
-      </span>
-    </div>
-  )
-}
 
 function ShopLogo() {
   return (
@@ -231,29 +223,38 @@ function HomeScreen({ onPlay }: { onPlay: () => void }) {
       <div className="no-scrollbar flex-1 space-y-3 overflow-y-auto pb-3">
         {/* Shortcut tiles */}
         <div className="grid grid-cols-4 gap-2 bg-background px-3 pt-1 pb-3">
-          {shortcuts.map(({ label, icon: Icon, active }) => (
-            <button
-              key={label}
-              onClick={active ? onPlay : undefined}
-              className={cn(
-                "relative flex flex-col items-center gap-1.5 rounded-xl border border-transparent py-2 text-[11px]",
-                active && "border-primary bg-accent font-semibold text-accent-foreground"
-              )}
-            >
-              <span
-                className={cn(
-                  "flex size-10 items-center justify-center rounded-xl bg-accent text-primary",
-                  active && "bg-primary text-primary-foreground"
-                )}
+          {shortcuts.map(({ label, icon: Icon, active }) =>
+            active ? (
+              // Games: the one tile that should pop. Gradient, glow, live ping, reward chip.
+              <button
+                key={label}
+                onClick={onPlay}
+                className="relative flex flex-col items-center gap-1 rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-orange-500 px-1 pt-2.5 pb-1.5 text-[11px] font-bold text-white shadow-lg ring-2 shadow-fuchsia-500/40 ring-amber-300"
               >
-                <Icon className="size-5" />
-              </span>
-              {label}
-              {active && (
-                <Badge className="absolute -top-2 right-0 h-4 px-1 text-[9px]">NEW</Badge>
-              )}
-            </button>
-          ))}
+                <span className="relative flex size-11 items-center justify-center rounded-xl bg-white text-fuchsia-600 shadow-md">
+                  <Icon className="size-6" />
+                  <span className="absolute -top-1 -right-1 flex size-3">
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-300 opacity-75" />
+                    <span className="relative inline-flex size-3 rounded-full border-2 border-white bg-amber-400" />
+                  </span>
+                </span>
+                <span className="text-[10.5px] whitespace-nowrap">Shopee Games</span>
+                <Badge className="h-4 gap-0.5 bg-amber-300 px-1.5 text-[9px] font-bold text-amber-950">
+                  <Sparkles className="size-2.5" /> Win RM5
+                </Badge>
+              </button>
+            ) : (
+              <button
+                key={label}
+                className="relative flex flex-col items-center gap-1.5 rounded-xl py-2 text-[11px]"
+              >
+                <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-primary">
+                  <Icon className="size-5" />
+                </span>
+                {label}
+              </button>
+            )
+          )}
         </div>
 
         {/* Playable Commerce banner */}
@@ -637,7 +638,9 @@ function WinScreen({
   onClaim,
   onShop,
   onClose,
+  onNext,
 }: {
+  onNext: () => void
   level: number
   claimed: boolean
   onClaim: () => void
@@ -678,7 +681,7 @@ function WinScreen({
         <Button size="lg" variant="outline" className="h-12 w-full rounded-full text-base" onClick={onShop}>
           <ShoppingBag /> Shop the product
         </Button>
-        <NextGame />
+        <NextGame onClick={onNext} />
       </div>
     </div>
   )
@@ -695,7 +698,9 @@ function MissScreen({
   onRetry,
   onConsolation,
   onClose,
+  onNext,
 }: {
+  onNext: () => void
   level: number
   triesLeft: number
   consolationClaimed: boolean
@@ -756,7 +761,7 @@ function MissScreen({
               Take it &amp; shop
             </Button>
           </div>
-          <NextGame />
+          <NextGame onClick={onNext} />
         </CardContent>
       </Card>
     </div>
