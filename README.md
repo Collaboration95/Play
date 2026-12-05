@@ -268,12 +268,13 @@ Codex is the application builder and tester, not merely a chatbot. Distinguish C
 
 ## 6. Workstreams and acceptance checks
 
-| Workstream | Proposed owner | Deliverable |
+| Team member | Workstream | Contribution |
 |---|---|---|
-| Product and experience | Frankie | Three product/game concepts, feed interaction, shared results and demo narrative |
-| Game engine | [Confirm member] | Three interchangeable games, game completion events, reset and mobile input |
-| AI and commerce | [Confirm member] | Seller creation/configuration, product/reward mapping, AI integration evidence |
-| Integration / QA | Shared | End-to-end demo, actual tests, README, submission URLs and declarations |
+| Xavier | UI/UX Design | User interface design, interaction design, mobile experience and usability. |
+| Frankie | Product & Experience Strategy | Product strategy, Shopee ecosystem, visual direction, buyer and seller journeys, and product experience architecture. |
+| Guru | Concept & Game Engine | Original Playable Commerce concept, game engine architecture, reusable game mechanics and interactive gameplay. |
+| Raqmi | AI & E-commerce | AI integration, seller creation and configuration, product and reward mapping, and e-commerce functionality. |
+| Everyone | Collaboration & Delivery | Product development, integration, testing, documentation and final demonstration. |
 
 Assign names and ownership based on the actual team agreement. Frankie owns seller product data and campaign API per the latest discussion; coordinate overall experience and architecture with the team. The game owner builds the three interchangeable templates and feed. The AI owner connects campaign intelligence and the Codex creation workflow. Integration and QA are shared across the four registered members.
 
