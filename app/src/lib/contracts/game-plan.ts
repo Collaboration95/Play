@@ -10,6 +10,10 @@ export const GAME_PLAN_VERSION = 1
 export const difficultySchema = z.enum(['easy', 'medium', 'hard'])
 export const durationSchema = z.union([z.literal(15), z.literal(20), z.literal(30)])
 
+/** Mechanics and music moods of Guru's playables generator (origin/feat/playables playables/lib/generate.js). */
+export const playablesMechanicSchema = z.enum(['flick', 'drag', 'tap', 'hold', 'swipe', 'catch', 'dodge', 'match', 'timing', 'follow'])
+export const playablesMusicSchema = z.enum(['bouncy', 'chill', 'tense', 'silly'])
+
 export const planRewardSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('none') }),
   z.object({
@@ -50,6 +54,20 @@ export const gamePlanSchema = z.object({
     assetUrls: z.array(z.string()).optional(),
   }).default({}),
   constraints: z.array(z.string()).default([]).describe('Free-text constraints for the generator, e.g. "no timers under 10s".'),
+  // ---- Generator hints (optional; used by Guru's playables generator, ignored by fixed templates) ----
+  sellerPrompt: z.string().max(1000).optional().describe("The seller's free-text game idea, passed to the generator as-is."),
+  mechanic: playablesMechanicSchema.optional(),
+  music: playablesMusicSchema.optional(),
+  target: z.number().int().positive().optional()
+    .describe("Win threshold in the game's own score units (playables games score ~100-800); reward.minScoreToWin stays 0-100 for template games."),
+  design: z.object({
+    title: z.string().optional(),
+    howTo: z.string().optional(),
+    verb: z.string().optional(),
+    benefitLink: z.string().optional(),
+    scene: z.string().optional(),
+    plan: z.string().optional(),
+  }).optional().describe("Guru's design schema fields, carried through when known."),
 })
 
 export type GamePlan = z.infer<typeof gamePlanSchema>

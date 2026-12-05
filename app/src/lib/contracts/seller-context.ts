@@ -17,6 +17,15 @@ export interface ProductContext {
   ratingCount: number
   sold: number
   storefrontUrl: string
+  shopId?: string                         // owning seller shop (SellerProfile.shopId)
+  // Fields Guru's playables generator uses (origin/feat/playables products.json):
+  shop?: string                           // shop display name
+  color?: string                          // main product colour, hex
+  accent?: string                         // accent colour, hex
+  logoText?: string                       // short brand text drawn in-game
+  colorVariants?: { name: string; color: string }[]
+  photo?: string                          // primary product photo URL
+  blurb?: string                          // one-line pitch
 }
 
 export interface SellerCampaign {
