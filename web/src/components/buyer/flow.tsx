@@ -374,6 +374,8 @@ function HomeScreen({ onPlay }: { onPlay: () => void }) {
 /* 2 + 3. Game: rules overlay on first frame, then play                */
 /* ------------------------------------------------------------------ */
 
+const AUTO_START_SECONDS = 5
+
 function GameScreen({
   mode,
   staticFrame,
@@ -395,6 +397,18 @@ function GameScreen({
   const raf = useRef(0)
   const levelRef = useRef(0)
   const done = useRef(false)
+  // Auto-start: if the shopper neither taps start nor leaves, play begins after 5s.
+  const [auto, setAuto] = useState(staticFrame ? 3 : AUTO_START_SECONDS)
+
+  useEffect(() => {
+    if (playing || staticFrame) return
+    if (auto <= 0) {
+      onStart()
+      return
+    }
+    const t = setTimeout(() => setAuto((a) => a - 1), 1000)
+    return () => clearTimeout(t)
+  }, [auto, playing, staticFrame, onStart])
 
   const stop = useCallback(
     (l: number) => {
@@ -517,9 +531,24 @@ function GameScreen({
                 </Rule>
                 <Rule icon={ShoppingBag}>Voucher works on this product only</Rule>
               </ul>
-              <Button size="lg" className="h-12 w-full rounded-full text-base" onClick={onStart}>
+              <Button
+                size="lg"
+                className="relative h-12 w-full overflow-hidden rounded-full text-base"
+                onClick={onStart}
+              >
+                <span
+                  aria-hidden
+                  className="absolute inset-y-0 left-0 bg-white/20 transition-[width] duration-1000 ease-linear"
+                  style={{ width: `${((AUTO_START_SECONDS - auto) / AUTO_START_SECONDS) * 100}%` }}
+                />
                 <Gamepad2 /> Tap to start
+                <span className="ml-1 rounded-full bg-white/25 px-2 py-0.5 text-sm tabular-nums">
+                  {auto}s
+                </span>
               </Button>
+              <p className="-mt-1 text-center text-xs text-muted-foreground" aria-live="polite">
+                Starts automatically in {auto}s
+              </p>
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <button onClick={onShop} className="font-medium text-primary">
                   Skip, just shop
