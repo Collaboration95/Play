@@ -1,66 +1,34 @@
 import Link from "next/link"
-import { ArrowRight, ShoppingBag, Store } from "lucide-react"
+import { ShoppingBag, Store } from "lucide-react"
 
-import { DemoStatus } from "@/components/seller-centre/demo-status"
-import { Badge } from "@/components/ui/badge"
-
-const entries = [
-  {
-    href: "/seller-centre",
-    eyebrow: "Seller",
-    title: "Seller Centre",
-    description: "Open Shopee Play, pick a product and let AI build and publish a playable game.",
-    icon: Store,
-    className: "bg-slate-900 text-white",
-    iconClass: "bg-white/10 text-orange-400",
-    descClass: "text-slate-300",
-  },
-  {
-    href: "/shop",
-    eyebrow: "Buyer",
-    title: "Shopee app",
-    description: "Browse the shop, play product games in the feed and win vouchers.",
-    icon: ShoppingBag,
-    className: "bg-primary text-primary-foreground",
-    iconClass: "bg-white/15 text-white",
-    descClass: "text-white/80",
-  },
+// Entry point: two doors. Seller home = Seller Centre, buyer home = the Shopee Play feed.
+// Demo tools (engine status, reset, quick links) live on /demo.
+const doors = [
+  { href: "/seller-centre", label: "Seller", icon: Store, className: "bg-white text-primary" },
+  { href: "/games", label: "Buyer", icon: ShoppingBag, className: "bg-white/15 text-white ring-2 ring-white/70" },
 ]
 
 export default function Home() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-6 px-5 py-10">
-      <div className="space-y-2">
-        <Badge variant="secondary">Hackathon demo</Badge>
-        <h1 className="text-3xl font-bold tracking-tight">Shopee Play</h1>
-        <p className="text-muted-foreground">Turn every product into a playable shopping game.</p>
+    <main className="flex min-h-dvh flex-col bg-primary text-primary-foreground">
+      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-10 px-6 py-12">
+        <h1 className="text-center text-4xl font-extrabold tracking-tight sm:text-5xl">Shopee Play</h1>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {doors.map(({ href, label, icon: Icon, className }) => (
+            <Link
+              key={href}
+              href={href}
+              className={`flex min-h-44 flex-col items-center justify-center gap-3 rounded-3xl text-3xl font-bold shadow-lg transition-transform hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white sm:min-h-64 ${className}`}
+            >
+              <Icon className="size-12" />
+              {label}
+            </Link>
+          ))}
+        </div>
       </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        {entries.map(({ href, eyebrow, title, description, icon: Icon, className, iconClass, descClass }) => (
-          <Link
-            key={href}
-            href={href}
-            className={`group flex min-h-40 flex-col justify-between rounded-2xl p-5 shadow-sm transition-transform hover:-translate-y-0.5 ${className}`}
-          >
-            <div className="flex items-center justify-between">
-              <span className={`flex size-11 items-center justify-center rounded-xl ${iconClass}`}>
-                <Icon className="size-6" />
-              </span>
-              <span className="text-xs font-semibold tracking-wider uppercase opacity-80">{eyebrow}</span>
-            </div>
-            <div className="space-y-1 pt-4">
-              <p className="flex items-center gap-2 text-xl font-bold">
-                {title}
-                <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" />
-              </p>
-              <p className={`text-sm ${descClass}`}>{description}</p>
-            </div>
-          </Link>
-        ))}
-      </div>
-
-      <DemoStatus />
+      <footer className="pb-4 text-center">
+        <Link href="/demo" className="text-xs text-white/60 hover:text-white/90">Demo tools</Link>
+      </footer>
     </main>
   )
 }
