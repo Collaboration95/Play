@@ -2,7 +2,7 @@ import Link from "next/link"
 import { Star } from "lucide-react"
 
 import { BottleFill } from "@/components/game-visual"
-import { formatPrice, products } from "@/lib/mock-data"
+import { formatPrice, products, shops } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
 type Item = {
@@ -34,7 +34,7 @@ const catalogue: Item[] = products.map((p, i) => ({
   emoji: p.emoji,
   bottle: p.productId === "bottle-001",
   href: `/product/${encodeURIComponent(p.productId)}`,
-  mall: i % 2 === 1,
+  mall: shops.find((s) => s.shopId === p.shopId)?.tier === "Mall",
   play: true,
 }))
 

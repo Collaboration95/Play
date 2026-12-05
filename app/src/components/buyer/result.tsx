@@ -15,6 +15,8 @@ import { Separator } from "@/components/ui/separator"
 import type { FeedItem } from "@/lib/contracts/buyer"
 import type { CompleteResponse } from "@/lib/contracts/game-context"
 import { api } from "@/lib/game/api"
+import { pgGameOf } from "@/lib/game/pg"
+import { HERO_GAME } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
 import { StatusBar } from "./chrome"
@@ -40,6 +42,18 @@ const REJECT_COPY: Record<NonNullable<CompleteResponse["rejectReason"]>, string>
   budget_exhausted: "All vouchers for this game are claimed",
   already_rewarded: "You already won this voucher",
 }
+
+const COPY = HERO_GAME.win
+
+/** "RM5 OFF Voucher", from the package reward (the pitch board's COPY.voucher shape). */
+const voucherLabel = (item: FeedItem) => `${money(item.pkg.reward.value, item.pkg.currency)} OFF Voucher`
+
+/** Raw pg points from the game.ended metrics (pg-module.ts sends { rawScore, target }); undefined when absent. */
+const pgRaw = (metrics: Record<string, number> | null) =>
+  Number.isFinite(metrics?.rawScore) ? Math.round(metrics!.rawScore) : undefined
+
+const unitOf = (item: FeedItem) =>
+  /[\d.]+\s*([a-zA-Z]+)/.exec(item.pkg.gameConfig.templateParams.targetLabel ?? "")?.[1] ?? "ml"
 
 const pdpHref = (item: FeedItem) =>
   `/product/${encodeURIComponent(item.pkg.productId)}?game=${item.pkg.gameTemplate}`
@@ -115,7 +129,7 @@ function ProductReveal({ item }: { item: FeedItem }) {
   )
 }
 
-function VoucherTicket({ item, verdict }: { item: FeedItem; verdict: CompleteResponse }) {
+function VoucherTicket({ item, verdict, claimed }: { item: FeedItem; verdict: CompleteResponse; claimed: boolean }) {
   const { pkg, rewardRemaining } = item
   const left = rewardRemaining !== null ? Math.max(0, rewardRemaining - 1) : null
   return (
@@ -152,12 +166,19 @@ function VoucherTicket({ item, verdict }: { item: FeedItem; verdict: CompleteRes
           initial={{ scale: 0.4 }}
           animate={{ scale: [0.4, 1.18, 1] }}
           transition={{ delay: 1.15, duration: 0.45 }}
-          className="origin-left text-3xl font-black text-primary uppercase"
+          className="origin-left text-2xl leading-tight font-black text-primary"
         >
-          {verdict.reward?.label ?? `${money(pkg.reward.value)} off`}
+          {voucherLabel(item)}
         </motion.p>
-        <p className="text-sm font-semibold">
-          Voucher{verdict.reward?.voucherCode && <span className="ml-1 font-mono">{verdict.reward.voucherCode}</span>}
+        <p className="flex items-center gap-1 text-sm font-semibold">
+          {claimed ? (
+            <>
+              <CheckCircle2 className="size-4 text-success" /> Claimed
+            </>
+          ) : (
+            "Ready to claim"
+          )}
+          {verdict.reward?.voucherCode && <span className="ml-1 font-mono">{verdict.reward.voucherCode}</span>}
         </p>
         <p className="text-xs text-muted-foreground">{pkg.productName} · valid 7 days</p>
         <p className="text-[10px] text-muted-foreground">
@@ -170,15 +191,21 @@ function VoucherTicket({ item, verdict }: { item: FeedItem; verdict: CompleteRes
 }
 
 function scoreLine(item: FeedItem, verdict: CompleteResponse, metrics: Record<string, number> | null) {
-  const label = item.pkg.gameConfig.templateParams.targetLabel ?? ""
-  const unit = /[\d.]+\s*([a-zA-Z]+)/.exec(label)?.[1] ?? "ml"
+  const pg = pgGameOf(item.pkg)
+  if (pg) {
+    // verifiedScore is the 0-100 normalised score, so pg copy uses raw points only.
+    const raw = pgRaw(metrics)
+    return raw !== undefined ? `You scored ${raw} pts · target ${pg.target}` : `You beat the ${pg.target} pts target`
+  }
   if (item.pkg.gameTemplate === "perfect-fill" && metrics?.stopValue !== undefined)
-    return `You filled ${metrics.stopValue}${unit} · ${verdict.verifiedScore}% accurate`
+    return `You filled ${metrics.stopValue}${unitOf(item)}! · ${verdict.verifiedScore}% accurate`
   return `You scored ${verdict.verifiedScore} / 100`
 }
 
 export function WinScreen({ item, verdict, metrics, nextName, onNext, onClose }: ResultProps) {
   const issued = verdict.reward?.status === "issued"
+  // Vouchers are simulated: claiming is a local state change, no API call.
+  const [claimed, setClaimed] = useState(false)
   const [copied, setCopied] = useState(false)
   const code = verdict.reward?.voucherCode
   return (
@@ -193,11 +220,11 @@ export function WinScreen({ item, verdict, metrics, nextName, onNext, onClose }:
           transition={{ type: "spring", stiffness: 300, damping: 14 }}
           className="text-4xl leading-none font-black text-white drop-shadow-[0_3px_0_rgba(124,45,18,0.8)]"
         >
-          Challenge completed!
+          {COPY.title}
         </motion.h1>
         {issued ? (
           <div className="w-full">
-            <VoucherTicket item={item} verdict={verdict} />
+            <VoucherTicket item={item} verdict={verdict} claimed={claimed} />
           </div>
         ) : (
           <Badge className="h-8 rounded-full bg-white/90 px-3 text-sm text-foreground shadow">
@@ -210,20 +237,33 @@ export function WinScreen({ item, verdict, metrics, nextName, onNext, onClose }:
         <ProductReveal item={item} />
       </div>
       <div className="relative space-y-2 bg-background/95 px-5 pt-4 pb-8">
-        <Button size="lg" className="h-12 w-full rounded-full text-base" asChild>
+        {issued &&
+          (claimed ? (
+            <Button
+              size="lg"
+              variant="secondary"
+              className="h-12 w-full rounded-full text-base disabled:opacity-100"
+              disabled
+              data-slot="voucher-claimed"
+            >
+              <CheckCircle2 className="text-success" /> Voucher claimed
+            </Button>
+          ) : (
+            <Button size="lg" className="h-12 w-full rounded-full text-base" onClick={() => setClaimed(true)}>
+              <Ticket /> {COPY.claim}
+            </Button>
+          ))}
+        <Button
+          size="lg"
+          variant={issued ? "outline" : "default"}
+          className="h-12 w-full rounded-full text-base"
+          asChild
+        >
           <Link href={pdpHref(item)}>
-            {issued ? (
-              <>
-                <Ticket /> Use now
-              </>
-            ) : (
-              <>
-                <ShoppingBag /> Shop the product
-              </>
-            )}
+            <ShoppingBag /> {COPY.shop}
           </Link>
         </Button>
-        {issued && code ? (
+        {issued && claimed && code ? (
           <Button
             size="lg"
             variant="outline"
@@ -259,12 +299,15 @@ export function MissScreen({ item, verdict, metrics, nextName, onRetry, onNext, 
       .finally(() => router.push(pdpHref(item)))
   }
   const rejected = verdict.verifiedOutcome === "rejected"
-  const fill = pkg.gameTemplate === "perfect-fill"
+  const pg = pgGameOf(pkg)
+  const raw = pgRaw(metrics)
+  const fill = !pg && pkg.gameTemplate === "perfect-fill"
   const stop = metrics?.stopValue
   const targetValue = metrics?.targetValue ?? 750
-  const timedOut = !rejected && (fill ? !stop : verdict.verifiedScore === 0)
+  // pg: pg-module only ends with "completed" + rawScore, so a missing rawScore with score 0 means the round never finished.
+  const timedOut = !rejected && (fill ? !stop : pg ? raw === undefined && verdict.verifiedScore === 0 : verdict.verifiedScore === 0)
   const targetPct = Number(pkg.gameConfig.templateParams.targetPct) || 75
-  const unit = /[\d.]+\s*([a-zA-Z]+)/.exec(pkg.gameConfig.templateParams.targetLabel ?? "")?.[1] ?? "ml"
+  const unit = unitOf(item)
   const look = productLook(pkg.productId)
 
   let detail: string
@@ -272,6 +315,7 @@ export function MissScreen({ item, verdict, metrics, nextName, onRetry, onNext, 
   else if (timedOut) detail = fill ? "No pour stopped" : "Time ran out"
   else if (fill && stop !== undefined)
     detail = `${stop}${unit}, ${Math.abs(stop - targetValue)}${unit} ${stop > targetValue ? "over" : "short"}`
+  else if (pg) detail = raw !== undefined ? `Scored ${raw} pts, needs ${pg.target}` : `Needs ${pg.target} pts to win`
   else detail = `Scored ${verdict.verifiedScore}, needs ${pkg.reward.minScoreToWin}`
 
   return (
@@ -338,7 +382,7 @@ export function MissScreen({ item, verdict, metrics, nextName, onRetry, onNext, 
             {!(rewarded && consolation) && (
               <Button size="lg" variant="outline" className="h-11 w-full rounded-full" asChild>
                 <Link href={pdpHref(item)}>
-                  <ShoppingBag /> Shop the product
+                  <ShoppingBag /> {COPY.shop}
                 </Link>
               </Button>
             )}
