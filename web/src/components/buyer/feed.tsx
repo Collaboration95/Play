@@ -70,7 +70,7 @@ const meta: Record<
     likes: "1.2k",
     comments: "86",
     friends: ["AI", "WK", "NS"],
-    friendsLine: "Aina, Wei Kiat + 12 friends won",
+    friendsLine: "Aina + 12 friends won",
     topScore: "Top score 100%",
     endsIn: "Ends in 2d",
     rating: "4.9",
@@ -85,7 +85,7 @@ const meta: Record<
     likes: "840",
     comments: "41",
     friends: ["JL", "MH"],
-    friendsLine: "Jia Ling + 4 friends played",
+    friendsLine: "Jia Ling + 4 friends",
     topScore: "Top score 5 of 5",
     endsIn: "Ends in 5d",
     rating: "4.8",
@@ -287,7 +287,7 @@ function Slide({
             <p className="rounded-full bg-black/25 px-3 py-1 text-sm font-semibold text-white backdrop-blur">
               {m.cue}
             </p>
-            <div className="pointer-events-none origin-center scale-[0.8]">
+            <div className="pointer-events-none">
               {campaign.gameTemplate === "perfect-fill" ? (
                 <BottleFill level={attract} size="sm" />
               ) : (
@@ -362,7 +362,6 @@ function Slide({
                   size="lg"
                   className="relative h-11 flex-1 overflow-hidden rounded-full text-base"
                   onClick={onPlay}
-                  disabled={!onPlay}
                 >
                   {onPlay && (
                     <span
@@ -388,7 +387,7 @@ function Slide({
           {/* Next game peek */}
           <button
             onClick={onNext}
-            className="flex h-9 items-center justify-center gap-1.5 text-xs font-medium text-white"
+            className="mx-auto mb-1.5 flex h-7 items-center justify-center gap-1.5 rounded-full bg-black/30 px-3 text-xs font-medium text-white backdrop-blur"
           >
             <ChevronUp className="size-4" />
             {next
