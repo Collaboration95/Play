@@ -69,7 +69,7 @@ export function HomeScreen() {
       .feed()
       .then(({ items }) => {
         if (cancelled || !items?.length) return
-        setTiles(items.slice(0, 3).map(toTile))
+        setTiles(items.slice(0, 8).map(toTile))
         const best = Math.max(0, ...items.filter((i) => hasReward(i.pkg, i.rewardRemaining)).map((i) => i.pkg.reward.value))
         setTopReward(best ? `Win RM${best}` : "Play now")
       })
@@ -163,16 +163,28 @@ export function HomeScreen() {
         {/* Play & Shop row */}
         <Card className="mx-3 gap-3 py-3">
           <div className="flex items-center justify-between px-3">
-            <p className="font-semibold">Play &amp; Shop</p>
+            <p className="flex items-center gap-1.5 font-semibold">
+              Play &amp; Shop
+              <Badge className="h-4 rounded-sm bg-fuchsia-600 px-1 text-[9px] font-bold tracking-wide text-white uppercase">
+                Playable
+              </Badge>
+            </p>
             <Link href="/games" className="flex items-center text-xs text-muted-foreground">
               See more <ChevronRight className="size-3.5" />
             </Link>
           </div>
-          <div className="grid grid-cols-3 gap-2 px-3">
+          <div
+            data-slot="playable-strip"
+            className="no-scrollbar flex snap-x snap-mandatory gap-2 overflow-x-auto scroll-px-3 px-3 pb-0.5"
+          >
             {tiles.map((t) => {
               const look = productLook(t.productId)
               return (
-                <Link key={t.key} href={t.href} className="overflow-hidden rounded-xl border text-left">
+                <Link
+                  key={t.key}
+                  href={t.href}
+                  className="w-[calc((100%-1rem)/3)] shrink-0 snap-start overflow-hidden rounded-xl border text-left transition-transform active:scale-95"
+                >
                   <div
                     className={cn(
                       "relative flex aspect-square items-center justify-center bg-gradient-to-br text-4xl",

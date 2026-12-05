@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Check } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -18,9 +18,12 @@ import type { CardProps } from "./types"
 export function SurveyCard({ card, answered, disabled, onAnswer }: CardProps<SurveyCardT>) {
   const [picked, setPicked] = useState<string[]>([])
   const [other, setOther] = useState("")
+  const sent = useRef(false)
 
   const labelOf = (v: string) => card.options.find((o) => o.value === v)?.label ?? v
   const submit = (values: string[], otherText?: string) => {
+    if (sent.current) return
+    sent.current = true
     const o = otherText?.trim() || undefined
     const label = [...values.map(labelOf), ...(o ? [o] : [])].join(" · ") || "Skip"
     onAnswer({ cardId: card.cardId, kind: "survey", values, ...(o ? { other: o } : {}) }, label)
@@ -46,7 +49,7 @@ export function SurveyCard({ card, answered, disabled, onAnswer }: CardProps<Sur
 
   return (
     <CardShell>
-      <Card className={cn("gap-3 rounded-2xl py-4", disabled && "pointer-events-none opacity-70")}>
+      <Card className={cn("gap-3 rounded-2xl py-4 shadow-sm", disabled && "pointer-events-none opacity-70")}>
         <CardHeader className="px-4">
           <div className="flex items-center justify-between">
             <Badge variant="secondary" className="text-[10px]">
@@ -90,7 +93,8 @@ export function SurveyCard({ card, answered, disabled, onAnswer }: CardProps<Sur
               value={picked[0] ?? ""}
               onValueChange={(v) => {
                 setPicked([v])
-                setTimeout(() => submit([v]), 250)
+                // Typed "Other" text wins over a tap only via Continue; a tap alone submits right away.
+                if (!other.trim()) setTimeout(() => submit([v]), 250)
               }}
               className="gap-2"
             >
@@ -112,6 +116,7 @@ export function SurveyCard({ card, answered, disabled, onAnswer }: CardProps<Sur
           )}
           {card.allowOther && (
             <Input
+              aria-label="Other answer"
               placeholder="Something else..."
               value={other}
               onChange={(e) => setOther(e.target.value)}

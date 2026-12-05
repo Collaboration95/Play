@@ -12,8 +12,10 @@ import { TemplatePickerCard } from "./template-picker"
 import type { CardProps } from "./types"
 
 /** Renders any ChatCard by kind. */
-export function ChatCardView(props: CardProps<ChatCard> & { latestPlan?: Plan | null }) {
-  const { card, ...rest } = props
+export function ChatCardView(
+  props: CardProps<ChatCard> & { latestPlan?: Plan | null; onEdit?: (text: string) => void; stale?: boolean }
+) {
+  const { card, onEdit, stale, ...rest } = props
   switch (card.kind) {
     case "survey":
       return <SurveyCard card={card} {...rest} />
@@ -26,7 +28,15 @@ export function ChatCardView(props: CardProps<ChatCard> & { latestPlan?: Plan | 
     case "progress":
       return <ProgressCard card={card} />
     case "preview":
-      return <PreviewCard gamePackage={card.gamePackage} title={card.title} />
+      return (
+        <PreviewCard
+          gamePackage={card.gamePackage}
+          title={card.title}
+          onEdit={onEdit}
+          editDisabled={rest.disabled}
+          stale={stale}
+        />
+      )
   }
 }
 

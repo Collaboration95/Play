@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   ChevronRight,
   Clock,
+  Gamepad2,
   Heart,
   Loader2,
   MoreHorizontal,
@@ -30,7 +31,10 @@ import { products as sampleProducts } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
 import { StatusBar } from "./chrome"
-import { formatPrice, money, productLook, productMeta, templateName } from "./look"
+import { formatPrice, productLook, productMeta, templateName } from "./look"
+import { useToast } from "./toast"
+
+const CONSOLATION_PREFIX = "PCC-" // matches lib/server/play.ts
 
 type Applied = { value: number; label: string; source: string; expiresAt: string | null; code?: string }
 
@@ -45,6 +49,18 @@ function expiresIn(iso: string | null, now: number) {
   return `expires in ${d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`}`
 }
 
+/** Live HH:MM:SS (or Dd HH:MM:SS) countdown for the voucher row. */
+function countdown(iso: string | null, now: number) {
+  if (!iso || !now) return ""
+  const ms = Math.max(0, new Date(iso).getTime() - now)
+  const pad = (n: number) => String(n).padStart(2, "0")
+  const d = Math.floor(ms / 864e5)
+  const h = Math.floor((ms % 864e5) / 36e5)
+  const m = Math.floor((ms % 36e5) / 6e4)
+  const sec = Math.floor((ms % 6e4) / 1e3)
+  return `${d ? `${d}d ` : ""}${pad(h)}:${pad(m)}:${pad(sec)}`
+}
+
 function pickBest(vouchers: Voucher[], now: number) {
   return vouchers
     .filter((v) => new Date(v.expiresAt).getTime() > now)
@@ -54,10 +70,10 @@ function pickBest(vouchers: Voucher[], now: number) {
 export function ProductScreen({
   productId,
   game,
-  consolation,
 }: {
   productId: string
   game?: string
+  /** Ignored: the consolation voucher now comes from /api/vouchers like any voucher. */
   consolation?: boolean
 }) {
   const router = useRouter()
@@ -70,10 +86,13 @@ export function ProductScreen({
   const [voucher, setVoucher] = useState<Voucher | null | undefined>(undefined)
   const [now, setNow] = useState(0)
   const [liked, setLiked] = useState(false)
+  const [cart, setCart] = useState(3)
+  const [bought, setBought] = useState(false)
+  const toast = useToast()
 
   useEffect(() => {
     setNow(Date.now())
-    const t = setInterval(() => setNow(Date.now()), 60_000)
+    const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
   }, [])
 
@@ -123,18 +142,29 @@ export function ProductScreen({
     ? {
         value: voucher.value,
         label: voucher.label,
-        source: `Won in ${templateName(game)}`,
+        source: voucher.code.startsWith(CONSOLATION_PREFIX) ? "Consolation" : `Won in ${templateName(game)}`,
         expiresAt: voucher.expiresAt,
         code: voucher.code,
       }
-    : voucher === null && consolation
-      ? { value: 1, label: `${money(1, currency)} off`, source: "Consolation", expiresAt: null }
-      : null
+    : null
   const off = applied ? Math.min(applied.value, product.price) : 0
   const isBottle = product.productId === "bottle-001" || game === "perfect-fill"
+  const total = product.price - off
+  const addToCart = () => {
+    setCart((c) => c + 1)
+    toast.show("Added to cart", `${product.productName}${off > 0 ? ` · ${applied!.label} voucher kept` : ""}`)
+  }
+  const buyNow = () => {
+    setBought(true)
+    toast.show(
+      `Order placed · ${formatPrice(total, currency)}`,
+      off > 0 ? `${applied!.label.toUpperCase()} voucher used · simulated, no payment` : "Simulated, no payment taken"
+    )
+  }
 
   return (
-    <div className="flex h-full flex-col bg-muted/40">
+    <div className="relative flex h-full flex-col bg-muted/40">
+      {toast.node}
       <div className="no-scrollbar flex-1 overflow-y-auto">
         {/* Gallery */}
         <div className={cn("relative bg-gradient-to-br", look.pdpGradient)}>
@@ -155,9 +185,14 @@ export function ProductScreen({
               </Button>
               <Button size="icon" variant="ghost" className="relative rounded-full bg-black/10 text-primary" aria-label="Cart">
                 <ShoppingCart />
-                <span className="absolute -top-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-primary text-[9px] text-white">
-                  3
-                </span>
+                <motion.span
+                  key={cart}
+                  initial={{ scale: 1.6 }}
+                  animate={{ scale: 1 }}
+                  className="absolute -top-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-primary text-[9px] text-white"
+                >
+                  {cart}
+                </motion.span>
               </Button>
               <Button size="icon" variant="ghost" className="rounded-full bg-black/10 text-primary" aria-label="More">
                 <MoreHorizontal />
@@ -188,7 +223,15 @@ export function ProductScreen({
             </button>
           </div>
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-primary">{formatPrice(product.price - off, currency)}</span>
+            <motion.span
+              key={off}
+              initial={off > 0 ? { y: -8, opacity: 0 } : false}
+              animate={{ y: 0, opacity: 1 }}
+              className="text-2xl font-bold text-primary"
+              data-slot="price-after-voucher"
+            >
+              {formatPrice(total, currency)}
+            </motion.span>
             {off > 0 && (
               <>
                 <span className="text-sm text-muted-foreground line-through">{formatPrice(product.price, currency)}</span>
@@ -224,12 +267,30 @@ export function ProductScreen({
                   <Clock className="size-3" />
                   {applied.source} · {now ? expiresIn(applied.expiresAt, now) : ""}
                 </p>
-                {applied.code && <p className="font-mono text-[10px] text-muted-foreground">{applied.code} · sample</p>}
+                {applied.code && (
+                  <p className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                    <span className="rounded bg-background px-1 font-mono">{applied.code}</span>
+                    <span className="font-mono tabular-nums" data-slot="voucher-countdown">
+                      {countdown(applied.expiresAt, now)}
+                    </span>
+                    <span>· sample</span>
+                  </p>
+                )}
               </div>
               <ChevronRight className="size-4 text-muted-foreground" />
             </motion.div>
           ) : (
-            <p className="text-sm text-muted-foreground">No voucher applied</p>
+            <button
+              onClick={() => router.push("/games")}
+              className="flex w-full items-center gap-3 rounded-xl border border-dashed border-primary/40 p-3 text-left"
+            >
+              <Gamepad2 className="size-5 shrink-0 text-primary" />
+              <div className="flex-1">
+                <p className="text-sm font-semibold">No voucher yet</p>
+                <p className="text-xs text-muted-foreground">Play a 20-second game to win one</p>
+              </div>
+              <ChevronRight className="size-4 text-muted-foreground" />
+            </button>
           )}
         </div>
 
@@ -246,16 +307,32 @@ export function ProductScreen({
             ))}
           </div>
         </div>
+
+        <div className="px-4 py-4">
+          <Button
+            variant="ghost"
+            className="w-full rounded-full text-muted-foreground"
+            onClick={() => router.push("/games")}
+            data-slot="play-another"
+          >
+            <Gamepad2 /> Play another game
+          </Button>
+        </div>
       </div>
 
       {/* Sticky actions */}
       <div className="grid grid-cols-2 gap-2 border-t bg-background px-3 pt-2 pb-6">
-        <Button variant="outline" size="lg" className="h-12 border-primary text-primary hover:text-primary">
+        <Button
+          variant="outline"
+          size="lg"
+          className="h-12 border-primary text-primary hover:text-primary"
+          onClick={addToCart}
+        >
           <ShoppingCart /> Add to Cart
         </Button>
-        <Button size="lg" className="h-12 flex-col gap-0 leading-tight">
-          Buy Now
-          {off > 0 && <span className="text-[10px] font-normal opacity-90">{formatPrice(product.price - off, currency)}</span>}
+        <Button size="lg" className="h-12 flex-col gap-0 leading-tight" onClick={buyNow}>
+          {bought ? "Buy again" : "Buy Now"}
+          <span className="text-[10px] font-normal opacity-90">{formatPrice(total, currency)}</span>
         </Button>
       </div>
     </div>

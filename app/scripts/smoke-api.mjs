@@ -115,6 +115,38 @@ async function main() {
   check('GET /api/vouchers shows voucher', vouchers.vouchers?.some((v) => v.code === verdict.reward?.voucherCode),
     vouchers.vouchers?.map((v) => `${v.code} ${v.label}`).join(', '))
 
+  // ---- tries + consolation (fresh buyer, seeded package with a voucher reward) ----
+  cookie = ''
+  const triesPkg = feed1.items.find((it) => it.pkg.reward?.type === 'voucher' && it.pkg.id !== published.packageId)?.pkg ?? feed1.items[0].pkg
+  const lose = { outcome: 'timeout', score: 0, metrics: {}, inputs: [], durationMs: 4000 }
+  let last = null
+  for (let n = 1; n <= 3; n++) {
+    const p = await api('/api/play', { method: 'POST', body: JSON.stringify({ packageId: triesPkg.id }) })
+    const s = await p.json()
+    last = await (await api('/api/complete', { method: 'POST', body: JSON.stringify({ playId: s.playId, ended: lose }) })).json()
+    if (n === 1) check('miss -> tries + consolation on verdict',
+      last.verifiedOutcome === 'lose' && last.tries?.used === 1 && last.tries?.left === 2 && last.consolation?.available === true,
+      JSON.stringify({ tries: last.tries, consolation: last.consolation }))
+  }
+  check('3 misses -> tries.left 0, consolation still offered', last.tries?.left === 0 && last.consolation?.available === true, JSON.stringify(last.tries))
+  const fourth = await api('/api/play', { method: 'POST', body: JSON.stringify({ packageId: triesPkg.id }) })
+  const fourthBody = await fourth.json()
+  check('4th POST /api/play -> 409 no_tries_left', fourth.status === 409 && fourthBody.error === 'no_tries_left', `${fourth.status} ${fourthBody.error}`)
+
+  // Second buyer: one miss, then take the consolation.
+  cookie = ''
+  const p2 = await (await api('/api/play', { method: 'POST', body: JSON.stringify({ packageId: triesPkg.id }) })).json()
+  await api('/api/complete', { method: 'POST', body: JSON.stringify({ playId: p2.playId, ended: lose }) })
+  const cons = await api('/api/consolation', { method: 'POST', body: JSON.stringify({ packageId: triesPkg.id }) })
+  const consBody = await cons.json()
+  check('POST /api/consolation -> RM1 voucher', cons.ok && consBody.voucher?.value === 1, `${consBody.voucher?.code} ${consBody.voucher?.label}`)
+  const v2 = await (await api(`/api/vouchers?productId=${triesPkg.productId}`)).json()
+  check('consolation voucher in /api/vouchers', v2.vouchers?.some((v) => v.code === consBody.voucher?.code))
+  const cons2 = await api('/api/consolation', { method: 'POST', body: JSON.stringify({ packageId: triesPkg.id }) })
+  check('second consolation -> 409', cons2.status === 409, String(cons2.status))
+  const p3 = await api('/api/play', { method: 'POST', body: JSON.stringify({ packageId: triesPkg.id }) })
+  check('play after consolation -> 409', p3.status === 409, String(p3.status))
+
   const failed = results.filter((r) => !r.ok)
   console.log(`\n${results.length - failed.length}/${results.length} passed${failed.length ? `; failed: ${failed.map((f) => f.name).join('; ')}` : ''}`)
   process.exit(failed.length ? 1 : 0)

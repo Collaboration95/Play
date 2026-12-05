@@ -1,10 +1,13 @@
 // Browser fetch helpers for the buyer + game host. Shapes come from contracts/api.ts.
 import type {
+  ConsolationRequest,
+  ConsolationResponse,
   FeedResponse,
   PlayEventsRequest,
   PlayEventsResponse,
   PlayRequest,
   PlayResponse,
+  PlayStatusResponse,
   ProductsResponse,
   TemplatesResponse,
   VouchersResponse,
@@ -41,6 +44,8 @@ export const api = {
   playEvents: (playId: string, req: PlayEventsRequest) =>
     call<PlayEventsResponse>(`/play/${encodeURIComponent(playId)}/events`, { json: req }),
   complete: (req: CompleteRequest) => call<CompleteResponse>("/complete", { json: req }),
+  playStatus: (packageId: string) => call<PlayStatusResponse>(`/play/status?packageId=${encodeURIComponent(packageId)}`),
+  consolation: (req: ConsolationRequest) => call<ConsolationResponse>("/consolation", { json: req }),
   vouchers: (productId: string) =>
     call<VouchersResponse>(`/vouchers?productId=${encodeURIComponent(productId)}`),
 }

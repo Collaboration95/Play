@@ -27,7 +27,7 @@ export function DecisionCard({
 
   return (
     <CardShell>
-      <Card className={cn("gap-3 rounded-2xl py-4", locked && "pointer-events-none opacity-70")}>
+      <Card className={cn("gap-3 rounded-2xl py-4 shadow-sm", locked && "pointer-events-none opacity-70")}>
         <CardContent className="space-y-1 px-4 text-sm">
           <p className="flex items-center gap-2 font-semibold">
             <Lead className="size-4 text-primary" /> {card.title}
@@ -48,7 +48,7 @@ export function DecisionCard({
                 <Button
                   key={o.value}
                   variant={primary ? "default" : "outline"}
-                  className="flex-1 rounded-xl"
+                  className="h-10 flex-1 rounded-xl"
                   onClick={() => onAnswer({ cardId: card.cardId, kind: "decision", value: o.value }, o.label)}
                 >
                   {Icon && <Icon />} {o.label}

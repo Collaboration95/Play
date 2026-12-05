@@ -3,6 +3,7 @@
 // Win / Miss screens, driven only by the server verdict (CompleteResponse) plus the game's own metrics for copy.
 import { useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { motion } from "motion/react"
 import { CheckCircle2, Copy, RotateCcw, ShoppingBag, SkipForward, Ticket, X, XCircle } from "lucide-react"
 
@@ -13,19 +14,18 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import type { FeedItem } from "@/lib/contracts/buyer"
 import type { CompleteResponse } from "@/lib/contracts/game-context"
+import { api } from "@/lib/game/api"
 import { cn } from "@/lib/utils"
 
 import { StatusBar } from "./chrome"
 import { formatPrice, hasReward, money, productLook } from "./look"
 
-export const MAX_TRIES = 3
-const CONSOLATION = 1
+const MAX_TRIES = 3
 
 export type ResultProps = {
   item: FeedItem
   verdict: CompleteResponse
   metrics: Record<string, number> | null
-  triesLeft: number
   nextName?: string
   onRetry: () => void
   onNext: () => void
@@ -41,8 +41,8 @@ const REJECT_COPY: Record<NonNullable<CompleteResponse["rejectReason"]>, string>
   already_rewarded: "You already won this voucher",
 }
 
-const pdpHref = (item: FeedItem, extra = "") =>
-  `/product/${encodeURIComponent(item.pkg.productId)}?game=${item.pkg.gameTemplate}${extra}`
+const pdpHref = (item: FeedItem) =>
+  `/product/${encodeURIComponent(item.pkg.productId)}?game=${item.pkg.gameTemplate}`
 
 function NextGame({ name, onClick }: { name?: string; onClick: () => void }) {
   return (
@@ -120,20 +120,46 @@ function VoucherTicket({ item, verdict }: { item: FeedItem; verdict: CompleteRes
   const left = rewardRemaining !== null ? Math.max(0, rewardRemaining - 1) : null
   return (
     <motion.div
-      initial={{ scale: 0.6, rotate: -12, opacity: 0 }}
-      animate={{ scale: 1, rotate: -2, opacity: 1 }}
-      transition={{ type: "spring", stiffness: 260, damping: 16, delay: 0.15 }}
+      data-slot="voucher-reveal"
+      initial={{ scale: 0.6, rotateY: 90, rotate: -12, opacity: 0 }}
+      animate={{ scale: 1, rotateY: 0, rotate: -2, opacity: 1 }}
+      transition={{ type: "spring", stiffness: 220, damping: 15, delay: 0.25 }}
+      style={{ transformPerspective: 800 }}
       className="relative flex w-full items-stretch overflow-hidden rounded-2xl bg-primary shadow-xl"
     >
+      {/* Wrapper peels away, then a shine sweeps across */}
+      <motion.div
+        aria-hidden
+        initial={{ x: "0%" }}
+        animate={{ x: "105%" }}
+        transition={{ delay: 0.75, duration: 0.55, ease: [0.65, 0, 0.35, 1] }}
+        className="absolute inset-0 z-10 flex items-center justify-center bg-gradient-to-r from-amber-300 via-amber-200 to-amber-300 text-sm font-black tracking-widest text-amber-900 uppercase"
+      >
+        Your reward
+      </motion.div>
+      <motion.span
+        aria-hidden
+        initial={{ x: "-120%" }}
+        animate={{ x: "220%" }}
+        transition={{ delay: 1.35, duration: 0.9, ease: "easeInOut" }}
+        className="pointer-events-none absolute inset-y-0 z-10 w-1/3 -skew-x-12 bg-white/50 blur-sm"
+      />
       <div className="flex w-20 items-center justify-center border-r-2 border-dashed border-white/50 text-white">
         <Ticket className="size-9" />
       </div>
       <div className="flex-1 bg-amber-50 px-4 py-4 text-foreground">
-        <p className="text-3xl font-black text-primary uppercase">{verdict.reward?.label ?? `${money(pkg.reward.value)} off`}</p>
+        <motion.p
+          initial={{ scale: 0.4 }}
+          animate={{ scale: [0.4, 1.18, 1] }}
+          transition={{ delay: 1.15, duration: 0.45 }}
+          className="origin-left text-3xl font-black text-primary uppercase"
+        >
+          {verdict.reward?.label ?? `${money(pkg.reward.value)} off`}
+        </motion.p>
         <p className="text-sm font-semibold">
           Voucher{verdict.reward?.voucherCode && <span className="ml-1 font-mono">{verdict.reward.voucherCode}</span>}
         </p>
-        <p className="text-xs text-muted-foreground">{pkg.productName} · this product only</p>
+        <p className="text-xs text-muted-foreground">{pkg.productName} · valid 7 days</p>
         <p className="text-[10px] text-muted-foreground">
           1 per shopper{left !== null && ` · ${left} of ${pkg.reward.quantity} left`} · sample, demo only
         </p>
@@ -185,7 +211,17 @@ export function WinScreen({ item, verdict, metrics, nextName, onNext, onClose }:
       </div>
       <div className="relative space-y-2 bg-background/95 px-5 pt-4 pb-8">
         <Button size="lg" className="h-12 w-full rounded-full text-base" asChild>
-          <Link href={pdpHref(item)}>{issued ? "Use on product" : <><ShoppingBag /> Shop the product</>}</Link>
+          <Link href={pdpHref(item)}>
+            {issued ? (
+              <>
+                <Ticket /> Use now
+              </>
+            ) : (
+              <>
+                <ShoppingBag /> Shop the product
+              </>
+            )}
+          </Link>
         </Button>
         {issued && code ? (
           <Button
@@ -206,9 +242,22 @@ export function WinScreen({ item, verdict, metrics, nextName, onNext, onClose }:
   )
 }
 
-export function MissScreen({ item, verdict, metrics, triesLeft, nextName, onRetry, onNext, onClose }: ResultProps) {
+export function MissScreen({ item, verdict, metrics, nextName, onRetry, onNext, onClose }: ResultProps) {
   const { pkg } = item
+  const router = useRouter()
+  const [taking, setTaking] = useState(false)
   const rewarded = hasReward(pkg, item.rewardRemaining)
+  // Tries and consolation come from the server verdict only.
+  const maxTries = verdict.tries?.max ?? MAX_TRIES
+  const triesLeft = verdict.tries?.left ?? maxTries
+  const consolation = verdict.consolation?.available ? verdict.consolation : null
+  const takeConsolation = () => {
+    setTaking(true)
+    api
+      .consolation({ packageId: pkg.id })
+      .catch(() => {}) // already taken or not eligible: still go shop
+      .finally(() => router.push(pdpHref(item)))
+  }
   const rejected = verdict.verifiedOutcome === "rejected"
   const fill = pkg.gameTemplate === "perfect-fill"
   const stop = metrics?.stopValue
@@ -263,7 +312,7 @@ export function MissScreen({ item, verdict, metrics, triesLeft, nextName, onRetr
                 {rewarded ? `Try again for ${money(pkg.reward.value, pkg.currency)} off` : "Try again"}
               </p>
               <div className="flex gap-1">
-                {Array.from({ length: MAX_TRIES }).map((_, i) => (
+                {Array.from({ length: maxTries }).map((_, i) => (
                   <span key={i} className={cn("size-2.5 rounded-full", i < triesLeft ? "bg-primary" : "bg-muted")} />
                 ))}
               </div>
@@ -271,20 +320,27 @@ export function MissScreen({ item, verdict, metrics, triesLeft, nextName, onRetr
             <Button size="lg" className="h-12 w-full rounded-full text-base" onClick={onRetry} disabled={triesLeft <= 0}>
               <RotateCcw /> {triesLeft > 0 ? `Retry (${triesLeft} left)` : "No tries left today"}
             </Button>
-            {rewarded && (
+            {rewarded && consolation && (
               <>
                 <Separator />
                 <div className="flex items-center gap-3 rounded-xl border border-dashed border-primary/50 bg-accent/50 p-3">
                   <Ticket className="size-6 shrink-0 text-primary" />
                   <div className="flex-1 text-sm">
-                    <p className="font-semibold">Consolation: {money(CONSOLATION, pkg.currency)} off</p>
+                    <p className="font-semibold">Consolation: {money(consolation.value, pkg.currency)} off</p>
                     <p className="text-xs text-muted-foreground">Ends your tries for this product</p>
                   </div>
-                  <Button size="sm" variant="outline" asChild>
-                    <Link href={pdpHref(item, "&consolation=1")}>Take it &amp; shop</Link>
+                  <Button size="sm" variant="outline" onClick={takeConsolation} disabled={taking}>
+                    Take it &amp; shop
                   </Button>
                 </div>
               </>
+            )}
+            {!(rewarded && consolation) && (
+              <Button size="lg" variant="outline" className="h-11 w-full rounded-full" asChild>
+                <Link href={pdpHref(item)}>
+                  <ShoppingBag /> Shop the product
+                </Link>
+              </Button>
             )}
             <NextGame name={nextName} onClick={onNext} />
           </CardContent>

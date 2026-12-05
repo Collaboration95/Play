@@ -2,10 +2,11 @@
 
 // /games: vertical swipe feed. Each slide hosts the game itself (GameHost, play mode) in attract mode;
 // it auto-starts 5s after the slide is in view, then expands to full screen. The server verdict drives the result.
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
+  Check,
   ChevronRight,
   ChevronUp,
   Clock,
@@ -26,9 +27,10 @@ import {
   Volume2,
   X,
 } from "lucide-react"
+import { AnimatePresence, motion } from "motion/react"
 
 import { GameHost } from "@/components/game/GameHost"
-import { BottleFill, GameStage } from "@/components/game-visual"
+import { BottleFill, GameStage, GameVisual } from "@/components/game-visual"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -45,6 +47,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import type { PlayStatusResponse } from "@/lib/contracts/api"
 import type { FeedItem } from "@/lib/contracts/buyer"
 import type { CompleteResponse, GameEvent } from "@/lib/contracts/game-context"
 import { api } from "@/lib/game/api"
@@ -52,24 +55,22 @@ import { cn } from "@/lib/utils"
 
 import { StatusBar } from "./chrome"
 import { feedMeta, formatPrice, hasReward, money, productLook, TEMPLATE_TONE, templateName } from "./look"
-import { MAX_TRIES, ResultScreen } from "./result"
+import { ResultScreen } from "./result"
+import { useToast } from "./toast"
 
 const AUTO_START = 5
 
 type Result = { index: number; verdict: CompleteResponse; metrics: Record<string, number> | null }
+type FeedTab = "for-you" | "vouchers" | "friends"
 
-const TRIES_KEY = "pc_tries"
-function loadTries(): Record<string, number> {
-  try {
-    return JSON.parse(sessionStorage.getItem(TRIES_KEY) ?? "{}")
-  } catch {
-    return {}
-  }
-}
+const exhausted = (s?: PlayStatusResponse) => !!s && (s.won || s.tries.left <= 0)
 
 export function GamesFeed({ start }: { start?: string }) {
   const router = useRouter()
-  const [items, setItems] = useState<FeedItem[] | null>(null)
+  const [all, setAll] = useState<FeedItem[] | null>(null)
+  const [tab, setTab] = useState<FeedTab>("for-you")
+  const [status, setStatus] = useState<Record<string, PlayStatusResponse>>({})
+  const toast = useToast()
   const [loadError, setLoadError] = useState(false)
   const [api_, setApi] = useState<CarouselApi>()
   const [active, setActive] = useState(0)
@@ -79,23 +80,56 @@ export function GamesFeed({ start }: { start?: string }) {
   const [nonce, setNonce] = useState<Record<number, number>>({})
   const [instant, setInstant] = useState<Record<number, boolean>>({})
   const [metrics, setMetrics] = useState<Record<number, Record<string, number>>>({})
-  const [tries, setTries] = useState<Record<string, number>>({})
-
-  useEffect(() => setTries(loadTries()), [])
 
   const loadFeed = useCallback(() => {
     setLoadError(false)
     api
       .feed()
-      .then((r) => setItems(r.items ?? []))
+      .then((r) => setAll(r.items ?? []))
       .catch(() => setLoadError(true))
   }, [])
   useEffect(loadFeed, [loadFeed])
 
+  // Vouchers = only games with a live reward. Friends = games friends played (visual: same list, social sort).
+  const items = useMemo(() => {
+    if (!all) return null
+    if (tab === "vouchers") return all.filter((it) => hasReward(it.pkg, it.rewardRemaining) && (it.rewardRemaining ?? 0) > 0)
+    if (tab === "friends") return [...all].sort((a, b) => b.plays - a.plays)
+    return all
+  }, [all, tab])
+
+  // Tries per buyer + package (server counted). Refetched after every verdict.
+  const refreshStatus = useCallback((packageId: string) => {
+    api
+      .playStatus(packageId)
+      .then((s) => setStatus((m) => ({ ...m, [packageId]: s })))
+      .catch(() => {})
+  }, [])
+  useEffect(() => {
+    all?.forEach((it) => refreshStatus(it.pkg.id))
+  }, [all, refreshStatus])
+
+  // Next keeps this page alive (Activity) while the buyer is on the PDP. When it is hidden, drop the
+  // result / in-game state so coming back lands on a fresh feed; when shown again, re-read tries.
+  const resultRef = useRef<Result | null>(null)
+  useEffect(() => {
+    resultRef.current = result
+  }, [result])
+  useEffect(() => {
+    return () => {
+      const r = resultRef.current
+      if (r) setNonce((n) => ({ ...n, [r.index]: (n[r.index] ?? 0) + 1 }))
+      setResult(null)
+      setPlaying(null)
+      setPeek(null)
+      setInstant({})
+    }
+  }, [])
+
   const startIndex = useMemo(() => {
-    if (!items || !start) return 0
+    if (!items || !start || tab !== "for-you") return 0
     return Math.max(0, items.findIndex((it) => it.pkg.id === start))
-  }, [items, start])
+  }, [items, start, tab])
 
   useEffect(() => setActive(startIndex), [startIndex])
 
@@ -110,6 +144,56 @@ export function GamesFeed({ start }: { start?: string }) {
 
   const goTo = (i: number) => api_?.scrollTo(i)
 
+  const switchTab = (t: FeedTab) => {
+    if (t === tab) return
+    setPlaying(null)
+    setResult(null)
+    setNonce({})
+    setInstant({})
+    setMetrics({})
+    setActive(0)
+    setTab(t)
+  }
+
+  // Mouse wheel / trackpad + arrow keys: one slide per gesture, no free scrolling.
+  const playingRef = useRef(playing)
+  useEffect(() => {
+    playingRef.current = playing
+  }, [playing])
+  useEffect(() => {
+    if (!api_) return
+    const root = api_.rootNode()
+    let acc = 0
+    let lockedUntil = 0
+    let idle: ReturnType<typeof setTimeout> | undefined
+    const onWheel = (e: WheelEvent) => {
+      if (playingRef.current !== null) return
+      e.preventDefault()
+      const now = performance.now()
+      clearTimeout(idle)
+      idle = setTimeout(() => (acc = 0), 180)
+      if (now < lockedUntil) return
+      acc += e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY
+      if (Math.abs(acc) < 45) return
+      if (acc > 0) api_.scrollNext()
+      else api_.scrollPrev()
+      acc = 0
+      lockedUntil = now + 550
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (playingRef.current !== null) return
+      if (e.key === "ArrowDown" || e.key === "PageDown") api_.scrollNext()
+      else if (e.key === "ArrowUp" || e.key === "PageUp") api_.scrollPrev()
+    }
+    root.addEventListener("wheel", onWheel, { passive: false })
+    window.addEventListener("keydown", onKey)
+    return () => {
+      clearTimeout(idle)
+      root.removeEventListener("wheel", onWheel)
+      window.removeEventListener("keydown", onKey)
+    }
+  }, [api_])
+
   // Replaying or leaving a slide = a fresh GameHost (new play session).
   const remount = (i: number, startNow: boolean) => {
     setNonce((n) => ({ ...n, [i]: (n[i] ?? 0) + 1 }))
@@ -122,16 +206,22 @@ export function GamesFeed({ start }: { start?: string }) {
     if (e.type === "game.ended") setMetrics((m) => ({ ...m, [i]: e.payload.metrics }))
   }
 
+  // Tries + consolation are counted server-side and arrive on the verdict.
   const onResult = (i: number) => (verdict: CompleteResponse) => {
-    const pkgId = items![i].pkg.id
-    if (verdict.verifiedOutcome !== "win") {
-      setTries((t) => {
-        const next = { ...t, [pkgId]: (t[pkgId] ?? 0) + 1 }
-        sessionStorage.setItem(TRIES_KEY, JSON.stringify(next))
-        return next
-      })
-    }
     setResult({ index: i, verdict, metrics: null })
+    const id = items?.[i]?.pkg.id
+    if (id) {
+      if (verdict.tries)
+        setStatus((m) => ({
+          ...m,
+          [id]: {
+            tries: verdict.tries!,
+            consolation: verdict.consolation ?? { available: false, label: "", value: 0 },
+            won: verdict.verifiedOutcome === "win" || !!m[id]?.won,
+          },
+        }))
+      refreshStatus(id)
+    }
   }
 
   const quit = () => {
@@ -142,13 +232,30 @@ export function GamesFeed({ start }: { start?: string }) {
 
   const closeResult = (then?: () => void) => {
     if (!result) return
+    const id = items?.[result.index]?.pkg.id
+    if (id) refreshStatus(id)
     remount(result.index, false)
     setResult(null)
     setPlaying(null)
     then?.()
   }
 
-  if (!items) {
+  const isPlaying = playing !== null
+  // Embla re-inits when opts change; keep the current slide so toggling drag on Play doesn't jump to slide 0.
+  const activeRef = useRef(active)
+  activeRef.current = active
+  const lastStartRef = useRef<number | null>(null)
+  const carouselOpts = useMemo(
+    () => {
+      const fresh = lastStartRef.current !== startIndex
+      lastStartRef.current = startIndex
+      return { startIndex: fresh ? startIndex : activeRef.current, watchDrag: !isPlaying, duration: 24, skipSnaps: false, dragThreshold: 12 }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isPlaying, startIndex],
+  )
+
+  if (!items || !all) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 bg-sky-300 text-white">
         {loadError ? (
@@ -164,8 +271,6 @@ export function GamesFeed({ start }: { start?: string }) {
       </div>
     )
   }
-
-  const isPlaying = playing !== null
 
   return (
     <div className="relative h-full bg-black">
@@ -187,7 +292,7 @@ export function GamesFeed({ start }: { start?: string }) {
           >
             <X />
           </Button>
-          <Tabs defaultValue="for-you">
+          <Tabs value={tab} onValueChange={(v) => switchTab(v as FeedTab)}>
             <TabsList className="bg-black/25 text-white/75 backdrop-blur">
               <TabsTrigger value="for-you" className="text-inherit data-[state=active]:text-foreground">
                 For you
@@ -252,12 +357,23 @@ export function GamesFeed({ start }: { start?: string }) {
       )}
 
       {items.length === 0 ? (
-        <div className="flex h-full items-center justify-center bg-sky-300 text-white">No games yet. Check back soon.</div>
+        <div className="flex h-full flex-col items-center justify-center gap-3 bg-sky-300 px-8 text-center text-white">
+          <Ticket className="size-10" />
+          <p className="font-semibold">
+            {tab === "vouchers" ? "No vouchers left right now. Check back soon." : "No games yet. Check back soon."}
+          </p>
+          {tab !== "for-you" && (
+            <Button variant="secondary" onClick={() => switchTab("for-you")}>
+              Back to For you
+            </Button>
+          )}
+        </div>
       ) : (
         <Carousel
+          key={tab}
           orientation="vertical"
           setApi={setApi}
-          opts={{ startIndex, watchDrag: !isPlaying, duration: 22 }}
+          opts={carouselOpts}
           className="h-full [&>[data-slot=carousel-content]]:h-full"
         >
           <CarouselContent className="mt-0 h-full">
@@ -270,6 +386,7 @@ export function GamesFeed({ start }: { start?: string }) {
                   mounted={Math.abs(i - active) <= 1}
                   playing={playing === i}
                   hostKey={nonce[i] ?? 0}
+                  status={status[it.pkg.id]}
                   instant={!!instant[i]}
                   onPlay={() => setInstant((s) => ({ ...s, [i]: true }))}
                   onPeek={() => setPeek(it)}
@@ -288,7 +405,6 @@ export function GamesFeed({ start }: { start?: string }) {
           item={items[result.index]}
           verdict={result.verdict}
           metrics={metrics[result.index] ?? null}
-          triesLeft={Math.max(0, MAX_TRIES - (tries[items[result.index].pkg.id] ?? 0))}
           nextName={items[result.index + 1] ? templateName(items[result.index + 1].pkg.gameTemplate) : undefined}
           onRetry={() => {
             const i = result.index
@@ -302,7 +418,12 @@ export function GamesFeed({ start }: { start?: string }) {
         />
       )}
 
-      <PeekSheet item={peek} onClose={() => setPeek(null)} />
+      <PeekSheet
+        item={peek}
+        onClose={() => setPeek(null)}
+        onAddToCart={(name) => toast.show("Added to cart", `${name} · simulated`)}
+      />
+      {toast.node}
     </div>
   )
 }
@@ -314,6 +435,7 @@ function Slide({
   mounted,
   playing,
   hostKey,
+  status,
   instant,
   onPlay,
   onPeek,
@@ -327,6 +449,7 @@ function Slide({
   mounted: boolean
   playing: boolean
   hostKey: number
+  status?: PlayStatusResponse
   instant: boolean
   onPlay: () => void
   onPeek: () => void
@@ -339,7 +462,10 @@ function Slide({
   const look = productLook(pkg.productId)
   const rewarded = hasReward(pkg, item.rewardRemaining)
   const [liked, setLiked] = useState(false)
+  const [following, setFollowing] = useState(false)
+  const [shared, setShared] = useState(false)
   const [auto, setAuto] = useState(AUTO_START)
+  const done = exhausted(status)
 
   // Countdown shown on the Play button; GameHost runs the real 5s auto-start timer.
   useEffect(() => {
@@ -347,10 +473,10 @@ function Slide({
       setAuto(AUTO_START)
       return
     }
-    if (playing || auto <= 0) return
+    if (playing || auto <= 0 || done) return
     const t = setTimeout(() => setAuto((a) => a - 1), 1000)
     return () => clearTimeout(t)
-  }, [active, auto, playing])
+  }, [active, auto, playing, done])
 
   return (
     <section className="relative h-full" data-slot="feed-slide" data-package={pkg.id}>
@@ -365,17 +491,20 @@ function Slide({
               <span className="size-1.5 animate-pulse rounded-full bg-red-500" />
               {m.playingNow}
             </Badge>
+            {status && <TriesBadge status={status} />}
           </div>
 
           {/* The game itself: attract mode in this slot, full screen once started. */}
           <div className={cn(playing ? "absolute inset-0 z-30" : "relative flex-1 pr-14 pl-4")}>
-            {mounted && (
+            {done && !playing ? (
+              <DoneCard item={item} won={!!status?.won} onShop={onPeek} />
+            ) : mounted && (
               <GameHost
                 key={hostKey}
                 pkg={pkg}
                 mode="play"
                 active={active}
-                autoStartMs={instant ? 0 : AUTO_START * 1000}
+                autoStartMs={done ? 864e5 : instant ? 0 : AUTO_START * 1000}
                 onEvent={onEvent}
                 onResult={onResult}
                 className="aspect-auto h-full"
@@ -397,14 +526,24 @@ function Slide({
                     {pkg.gameTemplate === "perfect-fill" ? <BottleFill level={70} size="xs" /> : look.emoji}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{pkg.productName}</span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate text-sm font-semibold">{pkg.productName}</span>
+                    </span>
                     <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <span className="font-bold text-primary">{formatPrice(pkg.price, pkg.currency)}</span>
                       <Star className="size-3 fill-amber-400 text-amber-400" /> {m.rating} · {m.sold}
                     </span>
                   </span>
-                  <span className="flex items-center text-xs font-medium text-primary">
-                    Peek <ChevronRight className="size-3.5" />
+                  <span className="flex shrink-0 flex-col items-end gap-0.5">
+                    <span className="flex items-center text-xs font-medium text-primary">
+                      Peek <ChevronRight className="size-3.5" />
+                    </span>
+                    <span
+                      data-slot="seller-chip"
+                      className="max-w-24 truncate rounded-full bg-background px-1.5 py-px text-[9px] font-semibold text-muted-foreground"
+                    >
+                      {look.seller}
+                    </span>
                   </span>
                 </button>
 
@@ -446,6 +585,12 @@ function Slide({
                 </div>
 
                 <div className="flex gap-2">
+                  {done ? (
+                    <Button size="lg" className="h-11 flex-1 rounded-full text-base" onClick={onPeek}>
+                      {status?.won ? <Check /> : <ShoppingBag />}
+                      {status?.won ? "Voucher won · shop now" : "Out of tries · shop now"}
+                    </Button>
+                  ) : (
                   <Button size="lg" className="relative h-11 flex-1 overflow-hidden rounded-full text-base" onClick={onPlay}>
                     <span
                       aria-hidden
@@ -457,6 +602,7 @@ function Slide({
                       <span className="rounded-full bg-white/25 px-2 py-0.5 text-xs tabular-nums">{auto}s</span>
                     )}
                   </Button>
+                  )}
                   <Button size="lg" variant="outline" className="h-11 rounded-full" onClick={onPeek}>
                     <ShoppingBag /> Shop
                   </Button>
@@ -483,18 +629,29 @@ function Slide({
       {/* Right rail */}
       {!playing && (
         <div className="absolute right-3 bottom-[262px] z-10 flex flex-col items-center gap-3.5">
-          <div className="relative">
+          <button
+            className="relative"
+            onClick={() => setFollowing((f) => !f)}
+            aria-label={following ? `Unfollow ${look.seller}` : `Follow ${look.seller}`}
+          >
             <Avatar className="size-10 border-2 border-white">
               <AvatarFallback className="bg-primary text-[11px] font-bold text-primary-foreground">
                 {look.seller.slice(0, 2).toUpperCase()}
               </AvatarFallback>
             </Avatar>
-            <span className="absolute -bottom-1.5 left-1/2 flex size-4 -translate-x-1/2 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">
-              +
+            <span
+              className={cn(
+                "absolute -bottom-1.5 left-1/2 flex size-4 -translate-x-1/2 items-center justify-center rounded-full text-[10px] font-bold text-white transition-colors",
+                following ? "bg-emerald-500" : "bg-primary"
+              )}
+            >
+              {following ? <Check className="size-2.5" /> : "+"}
             </span>
-          </div>
-          <RailButton label={liked ? "Liked" : m.likes} onClick={() => setLiked((l) => !l)}>
-            <Heart className={cn(liked && "fill-red-500 text-red-500")} />
+          </button>
+          <RailButton label={liked ? bump(m.likes) : m.likes} onClick={() => setLiked((l) => !l)}>
+            <motion.span key={String(liked)} initial={{ scale: liked ? 0.5 : 1 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 12 }} className="flex">
+              <Heart className={cn(liked && "fill-red-500 text-red-500")} />
+            </motion.span>
           </RailButton>
           <RailButton label={m.comments}>
             <MessageCircle />
@@ -502,12 +659,88 @@ function Slide({
           <RailButton label="Challenge">
             <Users />
           </RailButton>
-          <RailButton label="Share">
-            <Share2 />
+          <RailButton
+            label={shared ? "Copied" : "Share"}
+            onClick={() => {
+              const url = `${window.location.origin}/games?start=${encodeURIComponent(pkg.id)}`
+              navigator.clipboard?.writeText(url).catch(() => {})
+              setShared(true)
+              setTimeout(() => setShared(false), 1500)
+            }}
+          >
+            {shared ? <Check /> : <Share2 />}
           </RailButton>
         </div>
       )}
     </section>
+  )
+}
+
+// "1.2k" -> "1.2k" stays, "840" -> "841": a liked count nudges up by one when it is a plain number.
+const bump = (n: string) => (/^\d+$/.test(n) ? String(Number(n) + 1) : n)
+
+// Shown instead of the game once the buyer won or used every try (POST /api/play would 409).
+function DoneCard({ item, won, onShop }: { item: FeedItem; won: boolean; onShop: () => void }) {
+  const { pkg } = item
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.96 }}
+      animate={{ opacity: 1, scale: 1 }}
+      data-slot="slide-done"
+      className="flex h-full flex-col items-center justify-center gap-3 text-center"
+    >
+      <h2 className="text-3xl font-black tracking-tight text-white italic drop-shadow-[0_3px_0_rgba(15,23,42,0.35)]">
+        {templateName(pkg.gameTemplate)}
+      </h2>
+      <div className="opacity-80">
+        <GameVisual template={pkg.gameTemplate} level={75} size="sm" />
+      </div>
+      <div className="rounded-2xl bg-white/90 px-4 py-2.5 shadow-lg">
+        <p className="flex items-center justify-center gap-1.5 text-sm font-bold">
+          {won ? <Check className="size-4 text-emerald-600" /> : <Ticket className="size-4 text-primary" />}
+          {won ? `You won ${money(pkg.reward.value, pkg.currency)} off` : "You used all your tries"}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {won ? "Your voucher is applied on the product page" : "Any voucher you took is waiting on the product"}
+        </p>
+      </div>
+      <Button size="sm" variant="secondary" className="rounded-full bg-white/90" onClick={onShop}>
+        <ShoppingBag /> See product
+      </Button>
+    </motion.div>
+  )
+}
+
+function TriesBadge({ status }: { status: PlayStatusResponse }) {
+  const { tries, won } = status
+  return (
+    <AnimatePresence mode="popLayout">
+      <motion.span
+        key={`${tries.left}-${won}`}
+        initial={{ scale: 0.8, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        data-slot="tries-badge"
+        className={cn(
+          "ml-auto flex h-[22px] items-center gap-1.5 rounded-full px-2 text-xs font-semibold shadow-sm",
+          won ? "bg-emerald-500 text-white" : tries.left > 0 ? "bg-white/85 text-foreground" : "bg-black/45 text-white"
+        )}
+      >
+        {won ? (
+          <>
+            <Check className="size-3" /> Won
+          </>
+        ) : (
+          <>
+            <span className="flex gap-0.5">
+              {Array.from({ length: tries.max }).map((_, i) => (
+                <span key={i} className={cn("size-1.5 rounded-full", i < tries.left ? "bg-primary" : "bg-current opacity-25")} />
+              ))}
+            </span>
+            {tries.left > 0 ? `${tries.left} ${tries.left === 1 ? "try" : "tries"} left` : "No tries left"}
+          </>
+        )}
+      </motion.span>
+    </AnimatePresence>
   )
 }
 
@@ -522,7 +755,15 @@ function RailButton({ children, label, onClick }: { children: React.ReactNode; l
   )
 }
 
-function PeekSheet({ item, onClose }: { item: FeedItem | null; onClose: () => void }) {
+function PeekSheet({
+  item,
+  onClose,
+  onAddToCart,
+}: {
+  item: FeedItem | null
+  onClose: () => void
+  onAddToCart: (name: string) => void
+}) {
   const pkg = item?.pkg
   const m = item ? feedMeta(item) : null
   const look = pkg ? productLook(pkg.productId) : null
@@ -577,11 +818,20 @@ function PeekSheet({ item, onClose }: { item: FeedItem | null; onClose: () => vo
             </div>
 
             <SheetFooter className="grid grid-cols-2 gap-2 pt-2 pb-6">
-              <Button variant="outline" className="h-11 border-primary text-primary hover:text-primary">
+              <Button
+                variant="outline"
+                className="h-11 border-primary text-primary hover:text-primary"
+                onClick={() => {
+                  onAddToCart(pkg.productName)
+                  onClose()
+                }}
+              >
                 <ShoppingCart /> Add to Cart
               </Button>
               <Button className="h-11" asChild>
-                <Link href={`/product/${encodeURIComponent(pkg.productId)}?game=${pkg.gameTemplate}`}>View product</Link>
+                <Link href={`/product/${encodeURIComponent(pkg.productId)}?game=${pkg.gameTemplate}`}>
+                  <ShoppingBag /> Shop now
+                </Link>
               </Button>
             </SheetFooter>
           </>

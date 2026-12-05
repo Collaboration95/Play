@@ -4,6 +4,8 @@ import { createUIMessageStream, createUIMessageStreamResponse, type UIMessage } 
 import { engineConnected, store } from '@/lib/server'
 import { pushAction, subscribe } from '@/lib/server/bus'
 import { ensureMockChatEngine } from '@/lib/server/engines/mock-chat'
+import { ensureHarnessBridge } from '@/lib/server/engines/harness-bridge'
+import { postMessage } from '@/lib/server/tools/chat'
 import { selectChatEngine } from '@/lib/server/engines/select'
 import type { StudioChatBody, StudioDataParts, StudioEvent } from '@/lib/contracts/studio'
 
@@ -18,12 +20,15 @@ export async function POST(req: Request) {
 
   const st = store()
   let s = st.sessions.get(sessionId)
+  let note: string | undefined
   if (!s) {
     if (action.type !== 'start') return Response.json({ error: `Unknown sessionId ${sessionId}; send a start action first` }, { status: 404 })
     if (!st.products.has(action.productId)) return Response.json({ error: `Unknown productId ${action.productId}` }, { status: 404 })
+    const picked = await selectChatEngine()
+    note = picked.note
     s = {
       sessionId, productId: action.productId, sellerGoal: action.sellerGoal, draft: null, phase: 'understand',
-      transcript: [], engine: selectChatEngine(), createdAt: Date.now(),
+      transcript: [], engine: picked.engine, createdAt: Date.now(),
     }
     st.sessions.set(sessionId, s)
   } else if (s.engine === 'mcp' && !engineConnected('chat')) {
@@ -36,6 +41,7 @@ export async function POST(req: Request) {
   s.transcript.push({ role: 'seller', text: said, at: Date.now() })
 
   ensureMockChatEngine()
+  ensureHarnessBridge()
 
   const stream = createUIMessageStream<StudioUIMessage>({
     execute: ({ writer }) => new Promise<void>((resolve) => {
@@ -76,6 +82,7 @@ export async function POST(req: Request) {
       unsubscribe = subscribe(sessionId, onEvent)
       timer = setTimeout(() => close("Still working, I'll continue on your next message."), TURN_TIMEOUT_MS)
       req.signal.addEventListener('abort', onAbort)
+      if (note && !closed) postMessage({ sessionId, text: note })
       if (!closed) pushAction(sessionId, action)
     }),
   })

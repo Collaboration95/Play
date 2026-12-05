@@ -12,16 +12,22 @@ export interface StudioSession {
   draft: SellerDraft | null
   phase: StudioPhase
   transcript: { role: 'seller' | 'assistant'; text: string; at: number }[]
-  engine: 'mock' | 'mcp'
+  engine: 'mock' | 'mcp' | 'harness'
   createdAt: number
 }
 
 export interface PlayRecord {
   session: PlaySession
   used: boolean
+  buyerId?: string
   verdict?: CompleteResponse
   hints: { id: string; label: string; at: number }[]
 }
+
+/** Tries per (buyer, package). Key: attemptsKey(buyerId, packageId). */
+export interface Attempts { used: number; max: number; consolationTaken: boolean; won: boolean }
+export const MAX_TRIES = 3
+export const attemptsKey = (buyerId: string, packageId: string) => `${buyerId}::${packageId}`
 
 export interface Budget { packageId: string; remaining: number; perBuyerCap: number }
 
@@ -33,6 +39,7 @@ export interface Store {
   plays: Map<string, PlayRecord>
   budgets: Map<string, Budget>
   vouchers: Map<string, Voucher[]>            // key: buyerId
+  attempts: Map<string, Attempts>             // key: attemptsKey(buyerId, packageId)
   engineSeen: { chat: number; game: number }  // last time an MCP engine polled (ms epoch), 0 = never
 }
 
@@ -41,7 +48,7 @@ const g = globalThis as unknown as { __pcStore?: Store }
 function empty(): Store {
   return {
     products: new Map(), sessions: new Map(), packages: new Map(), templates: new Map(), plays: new Map(),
-    budgets: new Map(), vouchers: new Map(), engineSeen: { chat: 0, game: 0 },
+    budgets: new Map(), vouchers: new Map(), attempts: new Map(), engineSeen: { chat: 0, game: 0 },
   }
 }
 

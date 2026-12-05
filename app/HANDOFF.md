@@ -56,3 +56,34 @@ OpenAI's hosted MCP tool: OpenAI's servers cannot reach localhost. See `scripts/
 
 `CHAT_ENGINE=mock|mcp`, `GAME_ENGINE=mock|mcp` in `.env.local`. With `mcp`, if no chat engine polled in the last
 30s the built-in mock engine answers the seller, so the demo never hangs.
+
+## Reference module (game engine)
+
+`public/games/perfect-fill@0.2.0.js` is a complete external GameModule with a pure `replay()`. Registering it
+over MCP also registers its replay on the server (`src/lib/server/replay-loader.ts`, hooked in
+`src/lib/server/tools/game.ts` `registerTemplate`). Details in `skills/game-engine/SKILL.md`.
+
+```bash
+node scripts/test-replay.mjs              # replay determinism
+npm run dev
+node scripts/register-sample-game.mjs     # register_template, validate_package, simulate_play (win + rejected cheat)
+```
+
+Then open `http://localhost:3000/games?start=pkg-seed-bottle`.
+
+## Run against the harness
+
+The studio can run on Raqmi's real seller harness (`seller-harness/` on `feat/seller-harness`) instead of the mock.
+`src/lib/server/engines/harness-bridge.ts` maps studio actions to `/api/seller/{suggest,refine,generate,publish}`
+and renders results with the same cards as the mock.
+
+```bash
+cd seller-harness && npm i && MOCK_OPENAI=true PORT=3001 npm start     # drop MOCK_OPENAI for live OpenAI
+cd app && CHAT_ENGINE=harness HARNESS_URL=http://localhost:3001 npm run dev
+node scripts/smoke-harness.mjs http://localhost:3000                   # start -> publish -> feed -> play -> voucher
+```
+
+If `/health` fails, new sessions use the mock and the first message says so. `/api/demo/status` reports
+`harnessUrl` and `harnessReachable`. Known harness gaps (worked around in the bridge): `sellerGoal` is frozen after
+suggest (survey answers go in as a refine message), and an overrides-only refine is a 400 (template picks also send
+"Use <Template>."). Restarting the harness loses sessions; the bridge re-suggests once on 404.

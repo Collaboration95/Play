@@ -80,3 +80,20 @@ Bundle everything into the single ESM file (no CDN imports at runtime).
 
 `GAME_ENGINE=mock` in the app `.env.local` uses the built-in mock modules. With `GAME_ENGINE=mcp` registered
 engine modules replace the mocks for their template id.
+
+## Reference module
+
+A working external module to copy: `public/games/perfect-fill@0.2.0.js` (plain canvas, no deps, exports
+`gameModule`, `default` and a pure `replay(session, ended)`). On `register_template` the server imports the file
+from `public/games/` (`src/lib/server/replay-loader.ts`) and registers its `replay()` with `play.ts`, so
+`validate_package` and `simulate_play` verify scores and `deterministic` is `true`.
+
+```bash
+node scripts/test-replay.mjs                                  # replay determinism, no server needed
+npm run dev                                                   # then, in another shell:
+node scripts/register-sample-game.mjs http://localhost:3000   # register + validate + win + rejected cheat
+```
+
+Then open `http://localhost:3000/games?start=pkg-seed-bottle`: the slide mounts the external module
+(`[data-game-module="perfect-fill@0.2.0"]`, console `[perfect-fill@0.2.0] external module mounted`).
+Registrations live in memory: re-run the script after a server restart.
