@@ -223,29 +223,38 @@ function HomeScreen({ onPlay }: { onPlay: () => void }) {
       <div className="no-scrollbar flex-1 space-y-3 overflow-y-auto pb-3">
         {/* Shortcut tiles */}
         <div className="grid grid-cols-4 gap-2 bg-background px-3 pt-1 pb-3">
-          {shortcuts.map(({ label, icon: Icon, active }) => (
-            <button
-              key={label}
-              onClick={active ? onPlay : undefined}
-              className={cn(
-                "relative flex flex-col items-center gap-1.5 rounded-xl border border-transparent py-2 text-[11px]",
-                active && "border-primary bg-accent font-semibold text-accent-foreground"
-              )}
-            >
-              <span
-                className={cn(
-                  "flex size-10 items-center justify-center rounded-xl bg-accent text-primary",
-                  active && "bg-primary text-primary-foreground"
-                )}
+          {shortcuts.map(({ label, icon: Icon, active }) =>
+            active ? (
+              // Games: the one tile that should pop. Gradient, glow, live ping, reward chip.
+              <button
+                key={label}
+                onClick={onPlay}
+                className="relative flex flex-col items-center gap-1 rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-orange-500 px-1 pt-2.5 pb-1.5 text-[11px] font-bold text-white shadow-lg ring-2 shadow-fuchsia-500/40 ring-amber-300"
               >
-                <Icon className="size-5" />
-              </span>
-              {label}
-              {active && (
-                <Badge className="absolute -top-2 right-0 h-4 px-1 text-[9px]">NEW</Badge>
-              )}
-            </button>
-          ))}
+                <span className="relative flex size-11 items-center justify-center rounded-xl bg-white text-fuchsia-600 shadow-md">
+                  <Icon className="size-6" />
+                  <span className="absolute -top-1 -right-1 flex size-3">
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-300 opacity-75" />
+                    <span className="relative inline-flex size-3 rounded-full border-2 border-white bg-amber-400" />
+                  </span>
+                </span>
+                <span className="text-[10.5px] whitespace-nowrap">Shopee Games</span>
+                <Badge className="h-4 gap-0.5 bg-amber-300 px-1.5 text-[9px] font-bold text-amber-950">
+                  <Sparkles className="size-2.5" /> Win RM5
+                </Badge>
+              </button>
+            ) : (
+              <button
+                key={label}
+                className="relative flex flex-col items-center gap-1.5 rounded-xl py-2 text-[11px]"
+              >
+                <span className="flex size-10 items-center justify-center rounded-xl bg-accent text-primary">
+                  <Icon className="size-5" />
+                </span>
+                {label}
+              </button>
+            )
+          )}
         </div>
 
         {/* Playable Commerce banner */}
