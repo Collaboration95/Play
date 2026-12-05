@@ -147,6 +147,15 @@ async function main() {
   const p3 = await api('/api/play', { method: 'POST', body: JSON.stringify({ packageId: triesPkg.id }) })
   check('play after consolation -> 409', p3.status === 409, String(p3.status))
 
+  // Third buyer: start plays without completing any. Each start holds a try, so the 4th start is refused.
+  cookie = ''
+  const starts = []
+  for (let n = 1; n <= 4; n++) starts.push(await api('/api/play', { method: 'POST', body: JSON.stringify({ packageId: triesPkg.id }) }))
+  const fourthOpen = await starts[3].json()
+  check('4 plays started before completing any -> 4th is 409 no_tries_left',
+    starts.slice(0, 3).every((r) => r.ok) && starts[3].status === 409 && fourthOpen.error === 'no_tries_left',
+    starts.map((r) => r.status).join(','))
+
   const failed = results.filter((r) => !r.ok)
   console.log(`\n${results.length - failed.length}/${results.length} passed${failed.length ? `; failed: ${failed.map((f) => f.name).join('; ')}` : ''}`)
   process.exit(failed.length ? 1 : 0)

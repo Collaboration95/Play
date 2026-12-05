@@ -25,7 +25,8 @@ export interface PlayRecord {
 }
 
 /** Tries per (buyer, package). Key: attemptsKey(buyerId, packageId). */
-export interface Attempts { used: number; max: number; consolationTaken: boolean; won: boolean }
+/** used = completed (accepted) tries; reserved = plays issued but not completed yet. */
+export interface Attempts { used: number; reserved: number; max: number; consolationTaken: boolean; won: boolean }
 export const MAX_TRIES = 3
 export const attemptsKey = (buyerId: string, packageId: string) => `${buyerId}::${packageId}`
 
