@@ -1,4 +1,4 @@
-# Playables
+# Play
 
 Every product becomes a 20-second game. Shoppers play it, a mystery box reveals the real product, and their score unlocks a voucher and a leaderboard rank. Sellers make a game for any product by describing it in a chat (typed or spoken); an AI designs it, writes it, tests it on a headless phone, repairs it, and publishes it to every shopper's feed live.
 
@@ -21,4 +21,4 @@ PORT=5130 node server.js
 - `lib/generate.js`: seller idea → "game director" design (Responses API, structured output) → streamed game code → headless Playwright test (`scripts/check-game.mjs`) → up to 2 repairs → template fallback.
 - `web/sdk/pg.js`: the game kit every game runs on (canvas, touch, 20 s timer, pace ramp, cartoon drawing helpers, WebAudio music and sound effects).
 - `games/`: 16 handmade games, one per product idea, all passing `node scripts/check-game.mjs all`.
-- `web/index.html` + `shop.js`: shopper app (Home, Play feed, Product page). `web/studio.html` + `studio.js`: Seller Studio (Dashboard, Game chat, Preview and publish).
+- `web/index.html` + `shop.js`: shopper app (Home, Play feed, Product page). `web/studio.html` + `studio.js`: Seller Studio (Dashboard, Game chat, Live screen).

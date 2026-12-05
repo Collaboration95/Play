@@ -1,6 +1,6 @@
 # Game contract
 
-Every Playables game is **one file**, `games/<slug>/game.js`, plus `games/<slug>/meta.json`.
+Every Play game is **one file**, `games/<slug>/game.js`, plus `games/<slug>/meta.json`.
 The host page loads `web/sdk/pg.js` first, so the global `PG` exists when your file runs. Don't load any libraries, fetch anything, or touch the DOM. Draw only on the canvas the host gives you.
 
 ## Files

@@ -1,4 +1,4 @@
-# Playables: demo, worked backwards (v1, 5 Dec)
+# Play: demo, worked backwards (v1, 5 Dec)
 
 This is the source of truth for scope. If a feature doesn't appear in this script, it's out.
 Where it disagrees with `SPEC.md`, this file wins.

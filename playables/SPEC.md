@@ -1,4 +1,4 @@
-# Playables — spec v1 (11:50, 5 Dec)
+# Play — spec v1 (11:50, 5 Dec)
 
 **One line:** a swipeable feed of 20-second mini-games instead of Shopee Live. Each game is generated from one product listing, playing it *is* trying the product, and your score unlocks its voucher.
 
