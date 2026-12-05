@@ -53,13 +53,13 @@ Results abbreviated (`...`), ids illustrative.
 > get_game_plan { "jobId": "job_e5f6g7h8" }
 < { "job": { ... },
     "plan": { "v": 1, "planId": "plan_7xk2m4ab", "productIds": ["bottle-001"],
-              "intent": { "goal": "Push the 750ml bottle", "objective": "conversion", "productHighlight": "750ml" },
+              "intent": { "goal": "Help shoppers discover its 750ml capacity.", "objective": "conversion", "productHighlight": "750ml" },
               "templateId": "perfect-fill", "mechanicParams": { "targetLabel": "500ml" },
-              "difficulty": "medium", "durationSeconds": 20,
+              "difficulty": "easy", "durationSeconds": 20,
               "reward": { "type": "voucher", "value": 5, "quantity": 100, "minScoreToWin": 70, "perBuyerCap": 1, "consolation": true },
-              "copy": { "title": "Fill it to 500ml", "cueText": "Stop the water at the 500ml line" },
+              "copy": { "title": "Perfect Fill Challenge", "cueText": "Stop at 500ml" },
               "brand": {}, "constraints": [] },
-    "products": [ { "productId": "bottle-001", "productName": "750ml Water Bottle", "price": 30, ... } ],
+    "products": [ { "productId": "bottle-001", "productName": "750ml Water Bottle (BPA Free)", "price": 30, ... } ],
     "template": { "id": "perfect-fill", "version": "0.2.0", "moduleUrl": "/games/perfect-fill@0.2.0.js",
                   "deterministic": true, "source": "engine", ... },
     "gamePackage": null }

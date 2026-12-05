@@ -19,6 +19,8 @@ export type Product = {
   images?: string[]
   category?: string
   shopId: ShopId
+  /** Short display name where space is tight (feed cards, chat copy). Falls back to productName. */
+  shortName?: string
 }
 
 export type GameTemplate = {
@@ -40,44 +42,51 @@ export type Campaign = {
   plays: number
 }
 
-const img = (id: string) => [1, 2, 3].map((n) => `/products/${id}/${n}.svg`)
+const img = (id: string, count = 3) => Array.from({ length: count }, (_, i) => `/products/${id}/${i + 1}.svg`)
 
 /** Display name of the signed-in demo buyer. */
 export const DEMO_BUYER_NAME = "Aina"
 
+/** Demo seller's shop (Shopee Mall, owner Mei). Single source of truth: rename the shop here only. */
+export const MEI_SHOP_NAME = "HydroMei Official Store"
+/** Second seed shop (Preferred seller). */
+export const URBANNEST_SHOP_NAME = "UrbanNest Lifestyle"
+
 /** Seller shops. Every product below belongs to exactly one (Product.shopId); profiles are seeded server-side. */
 export const shops = [
-  { shopId: "shop-demo", shopName: "Mei's Bottle Co.", tier: "Preferred" },
-  { shopId: "shop-mall", shopName: "UrbanNest Official Store", tier: "Mall" },
+  { shopId: "shop-demo", shopName: MEI_SHOP_NAME, tier: "Mall" },
+  { shopId: "shop-mall", shopName: URBANNEST_SHOP_NAME, tier: "Preferred" },
 ] as const
 export type ShopId = (typeof shops)[number]["shopId"]
 
 export const products: Product[] = [
   {
     productId: "bottle-001",
-    productName: "750ml Insulated Water Bottle",
+    productName: "750ml Water Bottle (BPA Free)",
+    shortName: "750ml Water Bottle",
     emoji: "💧",
-    gradient: "from-sky-300 to-sky-500",
-    productFeatures: ["750ml", "Leakproof", "BPA-free", "Cold 24h / hot 12h"],
+    gradient: "from-sky-200 to-sky-400",
+    productFeatures: ["750ml", "BPA free", "Leakproof", "Light blue"],
     price: 30,
     originalPrice: 49.9,
     currency: "MYR",
-    seller: "Mei's Bottle Co.",
+    seller: MEI_SHOP_NAME,
     stock: 240,
-    images: img("bottle-001"),
+    images: img("bottle-001", 8),
     category: "Drinkware",
     shopId: "shop-demo",
   },
   {
     productId: "cap-001",
-    productName: "Classic Baseball Cap",
+    productName: "Classic Baseball Cap (Orange)",
+    shortName: "Orange Baseball Cap",
     emoji: "🧢",
-    gradient: "from-amber-200 to-orange-400",
-    productFeatures: ["Adjustable", "Cotton twill", "5 colours"],
+    gradient: "from-orange-200 to-orange-500",
+    productFeatures: ["Orange", "Adjustable", "Cotton twill", "5 colours"],
     price: 25,
     originalPrice: 39,
     currency: "MYR",
-    seller: "UrbanNest Official Store",
+    seller: URBANNEST_SHOP_NAME,
     stock: 120,
     images: img("cap-001"),
     category: "Accessories",
@@ -85,14 +94,15 @@ export const products: Product[] = [
   },
   {
     productId: "case-001",
-    productName: "Shockproof Phone Case",
+    productName: "Shockproof Phone Case (Purple)",
+    shortName: "Purple Phone Case",
     emoji: "📱",
-    gradient: "from-violet-300 to-fuchsia-400",
-    productFeatures: ["Drop-tested 2m", "MagSafe ready", "Slim"],
+    gradient: "from-violet-300 to-purple-500",
+    productFeatures: ["Purple", "Drop-tested 2m", "MagSafe ready", "Slim"],
     price: 39,
     originalPrice: 59,
     currency: "MYR",
-    seller: "UrbanNest Official Store",
+    seller: URBANNEST_SHOP_NAME,
     stock: 85,
     images: img("case-001"),
     category: "Mobile Accessories",
@@ -107,7 +117,7 @@ export const products: Product[] = [
     price: 45.9,
     originalPrice: 65.9,
     currency: "MYR",
-    seller: "Mei's Bottle Co.",
+    seller: MEI_SHOP_NAME,
     stock: 160,
     images: img("tumbler-001"),
     category: "Drinkware",
@@ -122,7 +132,7 @@ export const products: Product[] = [
     price: 49.9,
     originalPrice: 79.9,
     currency: "MYR",
-    seller: "UrbanNest Official Store",
+    seller: URBANNEST_SHOP_NAME,
     stock: 310,
     images: img("serum-001"),
     category: "Beauty",
@@ -137,7 +147,7 @@ export const products: Product[] = [
     price: 18.9,
     originalPrice: 24.9,
     currency: "MYR",
-    seller: "UrbanNest Official Store",
+    seller: URBANNEST_SHOP_NAME,
     stock: 540,
     images: img("kerepek-001"),
     category: "Food & Snacks",
@@ -152,7 +162,7 @@ export const products: Product[] = [
     price: 129,
     originalPrice: 199,
     currency: "MYR",
-    seller: "UrbanNest Official Store",
+    seller: URBANNEST_SHOP_NAME,
     stock: 95,
     images: img("earbuds-001"),
     category: "Audio",
@@ -167,7 +177,7 @@ export const products: Product[] = [
     price: 159,
     originalPrice: 229,
     currency: "MYR",
-    seller: "UrbanNest Official Store",
+    seller: URBANNEST_SHOP_NAME,
     stock: 60,
     images: img("sneakers-001"),
     category: "Shoes",
@@ -199,6 +209,22 @@ export const templates: GameTemplate[] = [
   },
 ]
 
+/** Default seller goal for the hero product (seller story). */
+export const DEFAULT_SELLER_GOAL = "Help shoppers discover its 750ml capacity."
+
+/** Pitch copy for the hero Perfect Fill game (buyer story). Data-driven where the seed can carry it. */
+export const HERO_GAME = {
+  title: "Perfect Fill Challenge",
+  subtitle: "Can you fill the bottle to 750ml?",
+  idea: "Create a 20-second timing game. Tap to stop the water at 750ml.",
+  bullets: ["Play a 20-second game", "Win RM5 off voucher", "Use it on this product"],
+  win: { title: "Challenge Completed!", voucher: "RM5 OFF Voucher", detail: "You filled 750ml!", claim: "Claim Voucher", shop: "Shop the Product" },
+  pdpApplied: "RM5 OFF voucher applied",
+} as const
+
+/** Social proof for the hero product (sample numbers). */
+export const HERO_PRODUCT_STATS = { rating: 4.9, sold: 2300, soldLabel: "2.3k", badge: "Mall", imageCount: 8 } as const
+
 export const goalPresets = [
   "Increase product awareness",
   "Drive sales this week",
@@ -210,7 +236,7 @@ export const feed: Campaign[] = [
   {
     campaignId: "cmp-bottle",
     product: products[0],
-    sellerGoal: "Help shoppers discover its 750ml capacity",
+    sellerGoal: DEFAULT_SELLER_GOAL,
     gameTemplate: "perfect-fill",
     gameConfig: { durationSeconds: 20, difficulty: "easy" },
     reward: { type: "voucher", value: 5, quantity: 100, remaining: 63 },
@@ -224,7 +250,7 @@ export const feed: Campaign[] = [
     gameTemplate: "cap-toss",
     gameConfig: { durationSeconds: 15, difficulty: "medium" },
     reward: { type: "voucher", value: 3, quantity: 200, remaining: 151 },
-    cue: "Match the colour",
+    cue: "Match the orange cap",
     plays: 907,
   },
   {
@@ -233,7 +259,7 @@ export const feed: Campaign[] = [
     sellerGoal: "Prove the 2m drop protection",
     gameTemplate: "case-match",
     gameConfig: { durationSeconds: 20, difficulty: "easy" },
-    reward: null,
+    reward: { type: "voucher", value: 5, quantity: 100, remaining: 72 },
     cue: "Catch it in time",
     plays: 512,
   },

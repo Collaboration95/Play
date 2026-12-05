@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600" role="img" aria-label="Two 750ml water bottles side by side">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0f9ff"/><stop offset="1" stop-color="#e0f2fe"/></linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#60a5fa"/><stop offset="0.45" stop-color="#93c5fd"/><stop offset="1" stop-color="#60a5fa"/></linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8" stop-opacity="0.85"/><stop offset="1" stop-color="#0284c7" stop-opacity="0.9"/></linearGradient>
+    <radialGradient id="sh" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#000" stop-opacity="0.2"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg)"/>
+  <ellipse cx="300" cy="548" rx="230" ry="22" fill="url(#sh)"/>
+  <g>
+    <rect x="133.5" y="195" width="153" height="342" rx="41.4" fill="url(#body)"/>
+    
+    <rect x="151.5" y="220.20000000000002" width="21.6" height="270" rx="10.8" fill="#fff" fill-opacity="0.45"/>
+    <rect x="133.5" y="344.03999999999996" width="153" height="57.6" fill="#fff" fill-opacity="0.22"/>
+    
+    <rect x="163.2" y="150" width="93.60000000000001" height="50.4" rx="12.6" fill="#e0f2fe" stroke="#bfdbfe" stroke-width="2.7"/>
+    <rect x="175.79999999999998" y="159" width="68.4" height="9" rx="4.5" fill="#fff" fill-opacity="0.8"/>
+  </g>
+  <g>
+    <rect x="313.5" y="195" width="153" height="342" rx="41.4" fill="url(#body)"/>
+    <clipPath id="bc390150"><rect x="313.5" y="195" width="153" height="342" rx="41.4"/></clipPath>
+    <rect clip-path="url(#bc390150)" x="313.5" y="366" width="153" height="171" fill="url(#water)"/>
+    <rect x="331.5" y="220.20000000000002" width="21.6" height="270" rx="10.8" fill="#fff" fill-opacity="0.45"/>
+    <rect x="313.5" y="344.03999999999996" width="153" height="57.6" fill="#fff" fill-opacity="0.22"/>
+    
+    <rect x="343.2" y="150" width="93.60000000000001" height="50.4" rx="12.6" fill="#e0f2fe" stroke="#bfdbfe" stroke-width="2.7"/>
+    <rect x="355.8" y="159" width="68.4" height="9" rx="4.5" fill="#fff" fill-opacity="0.8"/>
+  </g>
+</svg>

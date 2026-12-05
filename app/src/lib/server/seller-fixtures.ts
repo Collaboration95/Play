@@ -8,7 +8,7 @@ import type { UIProduct } from '../contracts/api'
 import type { GamePlan, GenerationJob } from '../contracts/game-plan'
 import type { GamePackage, ProductItem } from '../contracts/harness-types'
 import type { ProductContext, SellerProfile } from '../contracts/seller-context'
-import { products as mockProducts } from '../mock-data'
+import { HERO_PRODUCT_STATS, MEI_SHOP_NAME, URBANNEST_SHOP_NAME, products as mockProducts } from '../mock-data'
 import { registerSeed, type StudioSession, type Store } from './store'
 import type { BuildOpts } from './fixtures'
 
@@ -27,26 +27,26 @@ export const SELLERS: SellerProfile[] = [
     // Matches seller-context DEFAULT_SELLER (same norms), with campaigns on its own products.
     // Products: bottle-001 (RM30, hero) and tumbler-001 (RM45.90). RM5 typical = 11-17% of price.
     shopId: DEMO_SHOP_ID,
-    shopName: "Mei's Bottle Co.",
-    tier: 'Preferred',
+    shopName: MEI_SHOP_NAME,
+    tier: 'Mall',
     mainCategory: 'Drinkware',
     region: 'MY',
     audience: 'students and office workers who carry their own drinks, 18-30',
     followers: 12_400,
     rating: 4.8,
     pastCampaigns: [
-      { name: '9.9 RM5 off 750ml Insulated Water Bottle', kind: 'voucher', startedAt: '2026-09-09', voucherValue: 5, redemptions: 312, conversionLiftPct: 14 },
+      { name: '9.9 RM5 off 750ml Water Bottle', kind: 'voucher', startedAt: '2026-09-09', voucherValue: 5, redemptions: 312, conversionLiftPct: 14 },
       { name: 'Weekend flash sale: 600ml Coffee Tumbler', kind: 'flash_sale', startedAt: '2026-10-18', ctrLiftPct: 9, conversionLiftPct: 6 },
       { name: 'Bottle + tumbler bundle', kind: 'bundle', startedAt: '2026-11-11', conversionLiftPct: 8 },
     ],
     voucherNorms: { typicalValue: 5, maxValue: 15, typicalQuantity: 100, monthlyBudget: 1_500, currency: 'MYR' },
   },
   {
-    // Department-style Mall store. Products: cap RM25, case RM39, serum RM49.90, kerepek RM18.90,
+    // Department-style Preferred seller. Products: cap RM25, case RM39, serum RM49.90, kerepek RM18.90,
     // earbuds RM129, sneakers RM159. RM8 typical = 5-20% on the mid-priced items; RM30 max for earbuds/sneakers.
     shopId: MALL_SHOP_ID,
-    shopName: 'UrbanNest Official Store',
-    tier: 'Mall',
+    shopName: URBANNEST_SHOP_NAME,
+    tier: 'Preferred',
     mainCategory: 'Lifestyle & Electronics',
     region: 'MY',
     audience: 'young working adults across Malaysia shopping gadgets, fashion, beauty and snacks, 20-35',
@@ -67,17 +67,17 @@ type Ctx = Omit<ProductContext, 'productId' | 'title' | 'price' | 'originalPrice
 const CONTEXT: Record<string, Ctx> = {
   'bottle-001': {
     category: 'Drinkware',
-    specs: { Capacity: '750 ml', Material: '18/8 stainless steel, double wall', Insulation: 'Cold 24h / hot 12h', Weight: '340 g', 'BPA-free': 'Yes' },
+    specs: { Capacity: '750 ml', Material: 'Tritan (BPA free)', Lid: 'Leakproof flip lid', Weight: '180 g', Colour: 'Light blue' },
     variants: [
-      { id: 'sky', label: 'Sky Blue', stock: 110 }, { id: 'teal', label: 'Teal', stock: 80 }, { id: 'black', label: 'Matte Black', stock: 50 },
+      { id: 'light-blue', label: 'Light Blue', stock: 160 }, { id: 'clear', label: 'Clear', stock: 80 },
     ],
-    rating: 4.8, ratingCount: 1_932, sold: 6_410,
+    rating: HERO_PRODUCT_STATS.rating, ratingCount: 1_932, sold: HERO_PRODUCT_STATS.sold,
   },
   'cap-001': {
     category: 'Accessories',
     specs: { Material: '100% cotton twill', Fit: 'Adjustable strap, 56-60 cm', Brim: 'Curved' },
     variants: [
-      { id: 'red', label: 'Red', stock: 30 }, { id: 'navy', label: 'Navy', stock: 25 }, { id: 'green', label: 'Forest Green', stock: 20 },
+      { id: 'orange', label: 'Orange', stock: 30 }, { id: 'navy', label: 'Navy', stock: 25 }, { id: 'green', label: 'Forest Green', stock: 20 },
       { id: 'black', label: 'Black', stock: 30 }, { id: 'cream', label: 'Cream', stock: 15 },
     ],
     rating: 4.7, ratingCount: 864, sold: 2_980,
@@ -86,7 +86,7 @@ const CONTEXT: Record<string, Ctx> = {
     category: 'Mobile Accessories',
     specs: { Protection: 'Drop-tested to 2 m', Compatibility: 'iPhone 15 / 16 series', MagSafe: 'Yes', Thickness: '1.6 mm' },
     variants: [
-      { id: 'purple', label: 'Lavender', stock: 35 }, { id: 'pink', label: 'Rose', stock: 25 }, { id: 'slate', label: 'Slate', stock: 25 },
+      { id: 'purple', label: 'Purple', stock: 35 }, { id: 'pink', label: 'Rose', stock: 25 }, { id: 'slate', label: 'Slate', stock: 25 },
     ],
     rating: 4.6, ratingCount: 1_205, sold: 4_120,
   },

@@ -21,6 +21,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { MEI_SHOP_NAME } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
 // Seller entry point: the seller's own back-office app, not the shopper app.
@@ -34,6 +35,10 @@ const tools = [
   { icon: Gamepad2, label: "Shopee Play", href: "/seller/library", isNew: true },
   { icon: Settings, label: "Shop Settings" },
 ]
+
+const SHOP_NAME = MEI_SHOP_NAME
+// Initials: capitals of the first word ("HydroMei" -> "HM"), else first letters of the first two words.
+const SHOP_INITIALS = (SHOP_NAME.split(/\s+/)[0].match(/[A-Z]/g)?.join("") || SHOP_NAME.split(/\s+/).map((w) => w[0]).join("")).slice(0, 2).toUpperCase()
 
 export default function SellerCentrePage() {
   return (
@@ -55,11 +60,11 @@ export default function SellerCentrePage() {
         </div>
         <div className="mt-4 flex items-center gap-3">
           <Avatar className="size-11 border-2 border-white/30">
-            <AvatarFallback className="bg-sky-600 font-bold text-white">HH</AvatarFallback>
+            <AvatarFallback className="bg-sky-600 font-bold text-white">{SHOP_INITIALS}</AvatarFallback>
           </Avatar>
           <div>
-            <p className="font-semibold">Mei&apos;s Bottle Co.</p>
-            <p className="text-xs text-slate-300">Preferred seller · Kuala Lumpur</p>
+            <p className="font-semibold">{SHOP_NAME}</p>
+            <p className="text-xs text-slate-300">Shopee Mall · Kuala Lumpur</p>
           </div>
         </div>
       </header>
