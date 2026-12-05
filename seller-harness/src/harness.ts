@@ -62,8 +62,10 @@ export class SellerHarness {
 
   private async compose(id: string, before: Session | undefined, product: ProductItem, goal: string, prompt: string, o: Overrides, refining: boolean) {
     const prior = refining ? before?.draft : undefined
-    const trace = await decide(product, goal, prompt, prior?.editablePrompt)
-    const picked = !!o.gameTemplate && templates.includes(o.gameTemplate)
+    const trace = await decide(product, goal, prompt, prior)
+    if (o.gameTemplate !== undefined && !templates.includes(o.gameTemplate))
+      throw new HttpError(400, 'Choose a supported template.')
+    const picked = !!o.gameTemplate || Boolean(prior && before?.picked && !trace.requiresManualTemplatePick && trace.gameTemplate === prior.gameTemplate)
     const template = o.gameTemplate ?? (trace.requiresManualTemplatePick ? null : trace.gameTemplate)
     const seconds = o.durationSeconds ?? trace.durationSeconds
     const difficulty = o.difficulty ?? trace.difficulty
@@ -71,7 +73,7 @@ export class SellerHarness {
     const question = problems.length ? problems.join(' ') : undefined
     let creative: Creative | undefined
     if (template && templates.includes(template) && seconds && difficulty && trace.policySafe && trace.fitsTemplate) {
-      const previous = prior?.gameConfig ? { ...prior.gameConfig, editablePrompt: prior.editablePrompt, rationale: prior.rationale, acceptanceChecks: prior.acceptanceChecks } : undefined
+      const previous = prior?.gameTemplate === template && prior.gameConfig ? { ...prior.gameConfig, editablePrompt: prior.editablePrompt, rationale: prior.rationale, acceptanceChecks: prior.acceptanceChecks } : undefined
       creative = await createCreative(product, goal, prompt, template, difficulty, seconds, question, previous)
     }
     let draft: SellerDraft = { ...product, id: randomUUID(), createdAt: new Date().toISOString(), status: 'draft', sellerGoal: goal,
@@ -115,7 +117,7 @@ export class SellerHarness {
     const o = overrides(input.overrides)
     let trace = s.draft.decisionTrace
     if (o.editablePrompt && o.editablePrompt !== s.draft.editablePrompt)
-      trace = await decide(s.product, s.draft.sellerGoal, o.editablePrompt, s.draft.editablePrompt)
+      trace = await decide(s.product, s.draft.sellerGoal, o.editablePrompt, s.draft)
     const picked = s.picked || (!!o.gameTemplate && templates.includes(o.gameTemplate))
     const draft = configure({ ...s.draft, id: randomUUID(), status: 'draft', approvedBySeller: false, decisionTrace: trace }, s.product, o)
     const result = validate(draft, s.product, draft.reward, gate(trace, picked))
@@ -133,4 +135,3 @@ export class SellerHarness {
   }
   feed() { return structuredClone([...this.published.values()]) }
 }
-

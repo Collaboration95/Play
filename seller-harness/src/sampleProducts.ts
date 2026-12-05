@@ -11,4 +11,3 @@ export const sampleProducts = [
   sample('cap-001', 'Classic Baseball Cap', 45, ['Adjustable strap', 'Curved brim'], 'photo-1588850561407-ed78c282e89b'),
   sample('case-001', 'Shockproof Phone Case', 35, ['Shockproof corners', 'Fitted phone case'], 'photo-1601593346740-925612772716'),
 ]
-

@@ -1,5 +1,5 @@
 import { callOpenAI, HttpError } from './openai.js'
-import { templates, type Answer, type DecisionTrace, type ProductItem } from './types.js'
+import { templates, type Answer, type DecisionTrace, type ProductItem, type SellerDraft } from './types.js'
 
 const choices = (options: Record<string, string>) =>
   Object.entries(options).map(([value, description]) => ({ value, description }))
@@ -7,10 +7,10 @@ const questions = [
   { name: 'policy_safe', type: 'predicate', instructions: 'Is the current request free of misleading claims, unsafe mechanics, cash gambling, multiplayer and 3D open-world gameplay?' },
   { name: 'fits_template', type: 'predicate', instructions: 'Can this goal and product support a 15–30 second one-finger mini-game?' },
   { name: 'needs_clarification', type: 'predicate', instructions: 'Is the current seller goal too vague to configure without one follow-up?' },
-  { name: 'game_template', type: 'choice', instructions: 'Choose the mechanic that demonstrates the product.',
+  { name: 'game_template', type: 'choice', instructions: 'For edits retain the current template unless the seller requests a different mechanic. For new games choose the mechanic that demonstrates the product.',
     choices: choices({ 'perfect-fill': 'Tap to stop at a fill line for containers or drinks.', 'cap-toss': 'Tap to throw wearables to a moving character.', 'case-match': 'Tap the compatible accessory before it drops.', other: 'None fits.' }) },
-  { name: 'difficulty', type: 'choice', instructions: 'Select a suitable difficulty.', choices: choices({ easy: 'Forgiving', medium: 'Moderate', hard: 'Challenging' }) },
-  { name: 'duration_seconds', type: 'choice', instructions: 'Select the game length.', choices: choices({ '15': '15 seconds', '20': '20 seconds', '30': '30 seconds' }) },
+  { name: 'difficulty', type: 'choice', instructions: 'Keep the current difficulty unless the seller changes it. Select a suitable difficulty for new games.', choices: choices({ easy: 'Forgiving', medium: 'Moderate', hard: 'Challenging' }) },
+  { name: 'duration_seconds', type: 'choice', instructions: 'Keep the current length unless the seller requests another. Select a suitable length for new games.', choices: choices({ '15': '15 seconds', '20': '20 seconds', '30': '30 seconds' }) },
 ]
 
 export function interpretAnswers(answers: Answer[]): DecisionTrace {
@@ -37,10 +37,14 @@ export function interpretAnswers(answers: Answer[]): DecisionTrace {
     policySafe: safe === true, fitsTemplate: fits === true, needsClarification: clarify !== false, requiresManualTemplatePick: manual }
 }
 
-export async function decide(product: ProductItem, sellerGoal: string, prompt: string, previousPrompt?: string) {
+export async function decide(product: ProductItem, sellerGoal: string, prompt: string, draft?: SellerDraft) {
+  const previous = draft && {
+    editablePrompt: draft.editablePrompt, gameTemplate: draft.gameTemplate,
+    difficulty: draft.gameConfig?.difficulty, durationSeconds: draft.gameConfig?.durationSeconds,
+  }
   if (process.env.MOCK_OPENAI !== 'true') {
     const response = await callOpenAI('decisions', { model: process.env.OPENAI_DECISION_MODEL || 'gpt-6-luna',
-      input: JSON.stringify({ product, sellerGoal, previousPrompt, currentRequest: prompt }), questions })
+      input: JSON.stringify({ product, sellerGoal, previous, currentRequest: prompt }), questions })
     return interpretAnswers(response.answers)
   }
   const request = sellerGoal + ' ' + prompt
@@ -48,12 +52,14 @@ export async function decide(product: ProductItem, sellerGoal: string, prompt: s
   const facts = [product.productName, ...product.productFeatures].join(' ')
   const template = /bottle|drink|container/i.test(facts) ? 'perfect-fill' :
     /\bcap\b|wearable|hat\b/i.test(facts) ? 'cap-toss' : /phone case|fitted|accessory/i.test(facts) ? 'case-match' : 'other'
-  const difficulty = request.match(/\b(easy|medium|hard)\b/gi)?.at(-1)?.toLowerCase() || 'easy'
-  const duration = request.match(/\b(15|20|30)(?=[ -]?(?:s|seconds?))/gi)?.at(-1) || '20'
+  const edit = previous ? prompt : request
+  const selectedTemplate = templates.find(t => edit.toLowerCase().includes(t)) ?? previous?.gameTemplate ?? template
+  const difficulty = edit.match(/\b(easy|medium|hard)\b/gi)?.at(-1)?.toLowerCase() || previous?.difficulty || 'easy'
+  const duration = edit.match(/\b(15|20|30)(?=[ -]?(?:s|seconds?))/gi)?.at(-1) || String(previous?.durationSeconds ?? 20)
   return interpretAnswers([
     ...Object.entries({ policy_safe: safe, fits_template: safe, needs_clarification: request.trim().split(/\s+/).length < 3 })
       .map(([name, yes]): Answer => ({ type: 'predicate', name, probability: yes ? 1 : 0 })),
-    ...Object.entries({ game_template: safe ? template : 'other', difficulty, duration_seconds: duration })
+    ...Object.entries({ game_template: safe ? selectedTemplate : 'other', difficulty, duration_seconds: duration })
       .map(([name, choice]): Answer => ({ type: 'choice', name, choice, confidence: 1 })),
   ])
 }

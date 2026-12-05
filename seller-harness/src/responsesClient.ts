@@ -16,10 +16,16 @@ export function validCreative(c: Creative, product: ProductItem, template: GameT
 }
 
 export async function createCreative(product: ProductItem, sellerGoal: string, prompt: string,
-  template: GameTemplate, difficulty: Difficulty, durationSeconds: number, question?: string, previous?: Creative) {
+  template: GameTemplate, difficulty: Difficulty, durationSeconds: number, question?: string, previous?: Creative & { durationSeconds: number }) {
   if (process.env.MOCK_OPENAI === 'true') {
     const c = preset(product, template, durationSeconds)
-    if (previous) c.theme = { ...previous.theme }
+    if (previous) {
+      c.theme = { ...previous.theme }
+      c.templateParams = { ...previous.templateParams }
+      c.productHighlight = previous.productHighlight
+      c.acceptanceChecks = [...previous.acceptanceChecks]
+      if (previous.durationSeconds === durationSeconds) c.editablePrompt = previous.editablePrompt
+    }
     if (/calm|ocean/i.test(prompt)) c.theme = { accentColor: '#227788', mood: 'calm' }
     return c
   }
@@ -29,7 +35,7 @@ export async function createCreative(product: ProductItem, sellerGoal: string, p
     acceptanceChecks: { type: 'array', items: string },
     ...(question ? { clarifyingQuestion: string } : {}) })
   const data = await callOpenAI('responses', { model: process.env.OPENAI_RESPONSE_MODEL || 'gpt-6.1-terra',
-    instructions: 'Design a one-finger game within the locked template, difficulty and duration. Use only supplied product facts. Omit commercial terms, price, rewards and links from creative copy. Write a 1–2 sentence editable prompt, a cue of at most six words, one rationale sentence, a six-digit hex accentColor, and 3–5 concrete engine acceptance checks. Apply the latest seller edit.',
+    instructions: 'Design a one-finger game within the locked template, difficulty and duration. Use only supplied product facts. Omit commercial terms, price, rewards and links from creative copy. Write a 1–2 sentence editable prompt, a cue of at most six words, one rationale sentence, a six-digit hex accentColor, and 3–5 concrete engine acceptance checks. Apply the latest seller edit. Preserve the previous prompt and creative settings wherever compatible with that edit and the locked configuration.',
     input: JSON.stringify({ product, sellerGoal, prompt, template, difficulty, durationSeconds, previous, question }),
     text: { format: { type: 'json_schema', name: 'game_creative', strict: true, schema } } })
   const part = data.output?.flatMap((item: { content?: unknown[] }) => item.content ?? [])

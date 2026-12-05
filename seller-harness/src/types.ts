@@ -80,4 +80,3 @@ export interface Creative extends Pick<GameConfig, 'cueText' | 'productHighlight
   acceptanceChecks: string[]
   clarifyingQuestion?: string | null
 }
-

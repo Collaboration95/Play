@@ -83,4 +83,3 @@ export function validate(draft: SellerDraft, product: ProductItem, sellerReward:
     errors.at(-1) === 'Completion, scoring or duplicate reward check failed.' ? errors.at(-1)! : 'Blocked by failed configuration or asset checks.' })
   return { valid: !!gamePackage, errors, generationSteps: steps, gamePackage }
 }
-

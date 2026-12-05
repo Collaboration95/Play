@@ -34,4 +34,3 @@ export function preset(product: ProductItem, template: GameTemplate, seconds: nu
     rationale: 'The ' + template + ' interaction draws attention to ' + product.productFeatures[0] + '.',
     acceptanceChecks: ['Show the cue before the first tap.', mechanics.action, 'Emit one completion with a score from 0 to 100.'] }
 }
-
