@@ -17,6 +17,7 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as Partial<StudioChatBody> & { messages?: unknown[] }
   const { sessionId, action } = body
   if (!sessionId || !action) return Response.json({ error: 'sessionId and action are required' }, { status: 400 })
+  if (action.type === 'engine') return Response.json({ error: 'engine actions come from the game layer, not the browser' }, { status: 400 })
 
   const st = store()
   let s = st.sessions.get(sessionId)
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
 
   const said = action.type === 'start' ? action.sellerGoal
     : action.type === 'text' ? action.text
-    : `[${action.answer.kind}] ${JSON.stringify('value' in action.answer ? action.answer.value : action.answer.values)}`
+    : `[${action.answer.kind}] ${JSON.stringify(action.answer)}`
   s.transcript.push({ role: 'seller', text: said, at: Date.now() })
 
   ensureMockChatEngine()

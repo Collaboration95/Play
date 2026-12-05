@@ -42,8 +42,9 @@ function render(e: StudioEvent): string {
 function describeAction(a: SellerAction): string {
   if (a.type === 'start') return `seller (start): product=${a.productId} goal="${a.sellerGoal}"`
   if (a.type === 'text') return `seller: ${a.text}`
+  if (a.type === 'engine') return `engine event: ${JSON.stringify(a.event)}`
   const ans = a.answer
-  const v = ans.kind === 'survey' ? ans.values.join(',') : ans.kind === 'customise' ? JSON.stringify(ans.values) : ans.value
+  const v = 'value' in ans ? ans.value : JSON.stringify('values' in ans ? ans.values : ans.answers)
   return `seller taps [${ans.kind} ${ans.cardId}] ${v}`
 }
 

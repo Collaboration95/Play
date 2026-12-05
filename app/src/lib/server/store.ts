@@ -4,6 +4,11 @@ import type { PlaySession, CompleteResponse } from '../contracts/game-context'
 import type { StudioPhase } from '../contracts/studio'
 import type { TemplateInfo, Voucher } from '../contracts/buyer'
 import type { ProductItem } from '../contracts/harness-types'
+import type { GamePlan, GenerationJob } from '../contracts/game-plan'
+import type { CardAnswer, ChatCard } from '../contracts/chat-cards'
+
+/** A card shown by a blocking ask_* tool. requestId = cardId. */
+export interface PendingAsk { requestId: string; sessionId: string; card: ChatCard; createdAt: number; answer?: CardAnswer; answeredAt?: number }
 
 export interface StudioSession {
   sessionId: string
@@ -42,6 +47,9 @@ export interface Store {
   vouchers: Map<string, Voucher[]>            // key: buyerId
   attempts: Map<string, Attempts>             // key: attemptsKey(buyerId, packageId)
   engineSeen: { chat: number; game: number }  // last time an MCP engine polled (ms epoch), 0 = never
+  plans: Map<string, GamePlan & { planId: string }>   // key: planId
+  jobs: Map<string, GenerationJob>                    // key: jobId
+  asks: Map<string, PendingAsk>                       // key: requestId (= cardId)
 }
 
 const g = globalThis as unknown as { __pcStore?: Store }
@@ -50,6 +58,7 @@ function empty(): Store {
   return {
     products: new Map(), sessions: new Map(), packages: new Map(), templates: new Map(), plays: new Map(),
     budgets: new Map(), vouchers: new Map(), attempts: new Map(), engineSeen: { chat: 0, game: 0 },
+    plans: new Map(), jobs: new Map(), asks: new Map(),
   }
 }
 

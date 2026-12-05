@@ -156,6 +156,7 @@ function decisionCard(action: 'generate' | 'publish', st: MockState): DecisionCa
 // ---------- script ----------
 
 async function turn(sessionId: string, action: SellerAction) {
+  if (action.type === 'engine') return // game-layer events: not handled by this engine yet
   const s = store().sessions.get(sessionId)
   if (!s) return
   let st = states().get(sessionId)

@@ -1,4 +1,4 @@
-// Vendored from origin/feat/seller-harness @ 5006c19 seller-harness/src/types.ts. Re-sync when the harness changes.
+// Vendored from origin/feat/seller-studio-integration @ ef926f4 seller-harness/src/types.ts (FeedItem renamed HarnessFeedItem to avoid clashing with contracts/buyer FeedItem). Re-sync when the harness changes.
 export const templates = ['perfect-fill', 'cap-toss', 'case-match'] as const
 export type GameTemplate = typeof templates[number]
 export type StudioDuration = 15 | 20 | 30
@@ -95,11 +95,26 @@ export interface Overrides extends Partial<Pick<GameConfig, 'difficulty' | 'them
   editablePrompt?: string
   reward?: { type: 'none' } | ({ type: 'voucher' } & Pick<RewardRule, 'value' | 'quantity' | 'minScoreToWin'>)
 }
+export interface DiscoveryQuestion {
+  id: string
+  question: string
+  options: string[]
+}
+export interface DiscoveryRequest {
+  productId?: string
+  product?: ProductItem
+}
+export interface DiscoveryPlan {
+  greeting: string
+  questions: DiscoveryQuestion[]
+  quickPrompts: string[]
+}
 export interface Creative extends Pick<GameConfig, 'cueText' | 'productHighlight' | 'theme'> {
   templateParams: Record<string, string | number | boolean>
   editablePrompt: string
   rationale: string
   acceptanceChecks: string[]
+  suggestedReplies?: string[]
   clarifyingQuestion?: string | null
 }
 
@@ -116,6 +131,8 @@ export interface StudioSuggestion {
   decisionTrace: DecisionTrace
   requiresManualTemplatePick: boolean
   clarifyingQuestion?: string
+  assistantReply?: string
+  suggestedReplies?: string[]
   gameTemplate: GameTemplate | null
   recommendedTemplate: RecommendedTemplate | null
   editablePrompt: string
@@ -145,4 +162,24 @@ export interface RefineRequest {
 export interface PublishRequest {
   sessionId: string
   packageId: string
+}
+export interface CompleteRequest {
+  packageId: string
+  playerId: string
+  score: number
+}
+export interface CompleteResult {
+  packageId: string
+  playerId: string
+  score: number
+  won: boolean
+  alreadyClaimed: boolean
+  voucherCode: string | null
+  remainingQuantity: number
+  maxSubsidy: number
+  isSimulated: true
+}
+export interface HarnessFeedItem extends GamePackage {
+  remainingQuantity: number
+  plays: number
 }
