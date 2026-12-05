@@ -97,7 +97,7 @@ The seller shares the product and commercial intention; AI translates that inten
 
 Example: select a 750ml Water Bottle (RM30 sample price), enter "Help shoppers discover its 750ml capacity", then refine the suggested prompt: "Create a 20-second timing game. Tap to stop the water at 750ml." Choose Perfect Fill, set difficulty to Easy and optionally attach a clearly labelled sample RM5 voucher. Test the resulting game on mobile before publication.
 
-**Visual reference:** Original five-screen Shopee Playable Commerce storyboard is intended to be preserved unchanged as `assets/seller-game-studio.png`. PNG upload is pending; this text does not replace the approved visual.
+![Shopee Playable Commerce seller game studio journey](assets/seller-game-studio.png)
 
 **3. What the game engine does behind the scenes**
 
@@ -132,7 +132,7 @@ The game engine handles reusable mechanics and real-time gameplay; AI selects an
 
 ### Shopper journey
 
-![Shopee Playable Commerce buyer journey from discovery to purchase](assets/shopee-buyer-journey.webp)
+![Shopee Playable Commerce buyer journey from discovery to purchase](assets/shopee-buyer-journey.png)
 
 1. Open playable feed; the first game is immediately visible and playable.
 2. Tap, drag, swipe or hold to play; swipe vertically to skip or move between games.
