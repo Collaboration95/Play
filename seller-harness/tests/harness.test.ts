@@ -270,7 +270,7 @@ test('interpretAnswers accepts calibrated low-confidence defaults while keeping 
   assert.equal(lowTemplate.requiresManualTemplatePick, true)
 })
 
-test('POST /api/feed/:id/complete enforces minScoreToWin, decrements stock, and blocks duplicates', async t => {
+test('POST /api/feed/:id/complete is retired with 410 and leaves feed stock untouched', async t => {
   const server = createHarnessServer().listen(0, '127.0.0.1')
   t.after(() => new Promise<void>(resolve => server.close(() => resolve())))
   await once(server, 'listening')
@@ -280,26 +280,15 @@ test('POST /api/feed/:id/complete enforces minScoreToWin, decrements stock, and 
   const { gamePackage } = await (await post('/api/seller/generate', { sessionId, reward: { type: 'voucher', value: 5, quantity: 100, minScoreToWin: 80 } })).json()
   await post('/api/seller/publish', { sessionId, packageId: gamePackage.id })
 
-  const miss = await (await post('/api/feed/' + gamePackage.id + '/complete', { playerId: 'buyer-1', score: 65 })).json()
-  assert.equal(miss.won, false)
-  assert.equal(miss.voucherCode, null)
-  assert.equal(miss.remainingQuantity, 100)
+  const res = await post('/api/feed/' + gamePackage.id + '/complete', { playerId: 'buyer-1', score: 92 })
+  assert.equal(res.status, 410)
+  assert.deepEqual(await res.json(), { error: 'Vouchers are issued by app /api/complete' })
 
-  const win = await (await post('/api/feed/' + gamePackage.id + '/complete', { playerId: 'buyer-1', score: 92 })).json()
-  assert.equal(win.won, true)
-  assert.equal(win.alreadyClaimed, false)
-  assert.equal(win.isSimulated, true)
-  assert.match(win.voucherCode, /^PLAY-/)
-  assert.equal(win.remainingQuantity, 99)
-
-  const dup = await (await post('/api/feed/' + gamePackage.id + '/complete', { playerId: 'buyer-1', score: 98 })).json()
-  assert.equal(dup.won, true)
-  assert.equal(dup.alreadyClaimed, true)
-  assert.equal(dup.voucherCode, win.voucherCode)
-  assert.equal(dup.remainingQuantity, 99)
+  const unknown = await post('/api/feed/does-not-exist/complete', { playerId: 'buyer-1', score: 92 })
+  assert.equal(unknown.status, 410)
 
   const feed = await (await fetch(url + '/api/feed')).json()
-  assert.equal(feed[0].remainingQuantity, 99)
+  assert.equal(feed[0].remainingQuantity, 100)
 })
 
 test('POST /api/seller/discover generates product-specific questions for custom listings', async t => {

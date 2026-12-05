@@ -65,11 +65,8 @@ export function createHarnessServer(h = new SellerHarness()) {
         case 'POST /api/seller/publish': data = h.publish(await readBody(req)); break
         default: {
           const completeMatch = req.method === 'POST' ? path?.match(new RegExp('^/api/feed/([^/]+)/complete$')) : null
-          if (completeMatch) {
-            const body = await readBody(req)
-            data = h.complete({ ...body, packageId: decodeURIComponent(completeMatch[1]) })
-            break
-          }
+          // Voucher completion is retired here; the app's /api/complete is the single issuer.
+          if (completeMatch) throw new HttpError(410, 'Vouchers are issued by app /api/complete')
           throw new HttpError(404, 'Unknown route.')
         }
       }

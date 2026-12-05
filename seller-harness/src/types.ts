@@ -162,6 +162,7 @@ export interface PublishRequest {
   sessionId: string
   packageId: string
 }
+// Reference only: POST /api/feed/:packageId/complete now returns 410; vouchers are issued by app /api/complete.
 export interface CompleteRequest {
   packageId: string
   playerId: string
