@@ -1,6 +1,6 @@
 ---
 name: game-engine
-description: Build, register and test a playable game template module for Shopee Playable Commerce through the game MCP at /api/mcp/game. Use when writing a GameModule, its pure replay(), emitting game events, registering a template, or checking verdicts with validate_package and simulate_play.
+description: Build games from seller GamePlans and ship playable template modules for Shopee Play through the game MCP at /api/mcp/game. Use when running the build loop (wait_for_game_plan, update_build_progress, register_game, set_preview, report_plan_issues), writing a GameModule and its pure replay(), registering templates, checking verdicts, or reading results.
 ---
 
 # Game engine integration
@@ -8,6 +8,28 @@ description: Build, register and test a playable game template module for Shopee
 The app hosts games in a 9:16 vertical feed and in the seller studio preview. You ship template modules and
 the app runs them. Contracts: `contract://game-context.ts`, `contract://harness-types.ts`, `contract://game-module.md`.
 Live state: `templates://registry.json`, `feed://packages.json`.
+
+## 0. Build loop (seller plans -> games)
+
+Sellers plan a game in chat; the chat engine submits a validated GamePlan; you build it.
+
+1. `wait_for_game_plan({ since: cursor })` long-polls (<= 25 s) and claims queued jobs (`status: 'building'`).
+   Empty after the timeout is normal. While you poll, the built-in mock game engine leaves jobs to you.
+2. `get_game_plan({ jobId })` -> `job`, `plan` (templateId, mechanicParams incl. `targetLabel`, difficulty,
+   durationSeconds, reward, copy, brand, constraints), `products`, `template`.
+3. `update_build_progress({ jobId, stage, pct, message })`, stages `planning`, `generating`, `assets`, `testing`,
+   `packaging`. The seller sees one progress card that updates in place.
+4. New module version? Write `public/games/{template}@{version}.js` (section 1), test with `validate_package` /
+   `simulate_play`.
+5. `register_game({ jobId, moduleUrl?, gamePackage?, meta: { slug, version, target? } })` -> `packageId` + `validation`.
+   The package is built from the plan unless you pass one.
+6. `set_preview({ jobId })`: job `ready`, studio preview mounted, chat engine gets `game_ready`. The seller publishes
+   from chat (same `packageId`).
+7. Cannot build as specified: `report_plan_issues({ jobId, issues: [{ field: 'mechanicParams.targetLabel', message,
+   suggestion? }] })`. The seller adjusts and you get a new job. Unrecoverable: `fail_generation({ jobId, reason })`.
+8. After publish: `get_results({ packageId | templateId })`, `get_play_events(...)`.
+
+Transcript: `docs/integrate-game-engine.md`. Tool tables: `docs/mcp.md`.
 
 ## 1. Build a GameModule
 
@@ -76,10 +98,11 @@ Read config from `session.pkg.gameConfig` (`templateParams`, `difficulty`, `dura
 Plain canvas or KAPLAY (Kaboom is deprecated) keep the bundle small. Phaser 4 is fine if you need physics.
 Bundle everything into the single ESM file (no CDN imports at runtime).
 
-## Fallback
+## Mock stand-ins
 
-`GAME_ENGINE=mock` in the app `.env.local` uses the built-in mock modules. With `GAME_ENGINE=mcp` registered
-engine modules replace the mocks for their template id.
+Templates without a registered engine module play with the built-in mock modules. A template registered over the game
+MCP replaces the mock for that id. Queued build jobs are built in-process by the mock game engine unless an external
+engine is connected and polled `wait_for_game_plan` within 30 s. `GAME_ENGINE` is only reported by `/api/demo/status`.
 
 ## Reference module
 
@@ -96,4 +119,4 @@ node scripts/register-sample-game.mjs http://localhost:3000   # register + valid
 
 Then open `http://localhost:3000/games?start=pkg-seed-bottle`: the slide mounts the external module
 (`[data-game-module="perfect-fill@0.2.0"]`, console `[perfect-fill@0.2.0] external module mounted`).
-Registrations live in memory: re-run the script after a server restart.
+Re-run the script if the app store is reset (`POST /api/demo/reset`).
