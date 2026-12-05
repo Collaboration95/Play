@@ -17,6 +17,7 @@ export interface ProductContext {
   ratingCount: number
   sold: number
   storefrontUrl: string
+  shopId?: string                         // owning shop (SellerProfile.shopId)
 }
 
 export interface SellerCampaign {

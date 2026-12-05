@@ -1,6 +1,6 @@
 // Seed data for the seller side: seller profiles (store().sellers), enriched product context
 // (store().productContext) and library variety (a draft plan, a generating job, a ready-to-publish job and an
-// ended game). The three live feed games (pkg-seed-bottle/cap/case) are seeded by fixtures.ts.
+// ended game). The live feed games (pkg-seed-bottle/cap/case) are seeded by fixtures.ts.
 // Idempotent: only fills missing keys. Sample data only: no real sellers, prices or vouchers.
 //
 // No runtime import of ./fixtures (it imports this file): fixtures.ts passes its builders to installSellerFixtures.
@@ -17,42 +17,48 @@ export const MALL_SHOP_ID = 'shop-mall'
 
 /** productId -> owning shop. */
 export const PRODUCT_SHOP: Record<string, string> = Object.fromEntries(
-  mockProducts.filter((p) => p.shopId).map((p) => [p.productId, p.shopId!]),
+  mockProducts.map((p) => [p.productId, p.shopId]),
 )
 
+// Profiles line up with the products each shop owns (mock-data Product.shopId): category, audience, voucher norms
+// sized to the shop's price range, and past campaigns on its own products.
 export const SELLERS: SellerProfile[] = [
   {
+    // Matches seller-context DEFAULT_SELLER (same norms), with campaigns on its own products.
+    // Products: bottle-001 (RM30, hero) and tumbler-001 (RM45.90). RM5 typical = 11-17% of price.
     shopId: DEMO_SHOP_ID,
     shopName: "Mei's Bottle Co.",
     tier: 'Preferred',
     mainCategory: 'Drinkware',
     region: 'MY',
-    audience: 'students and office workers in the Klang Valley, 18-35',
-    followers: 12_480,
+    audience: 'students and office workers who carry their own drinks, 18-30',
+    followers: 12_400,
     rating: 4.8,
     pastCampaigns: [
-      { name: '11.11 RM5 off voucher', kind: 'voucher', startedAt: '2026-11-11', voucherValue: 5, redemptions: 412, conversionLiftPct: 18 },
-      { name: 'Payday flash sale', kind: 'flash_sale', startedAt: '2026-10-25', ctrLiftPct: 22, conversionLiftPct: 11 },
-      { name: 'Bottle + tumbler bundle', kind: 'bundle', startedAt: '2026-09-09', conversionLiftPct: 9 },
-      { name: 'Perfect Fill pilot game', kind: 'game', startedAt: '2026-11-20', voucherValue: 5, redemptions: 37, ctrLiftPct: 31, conversionLiftPct: 14 },
+      { name: '9.9 RM5 off 750ml Insulated Water Bottle', kind: 'voucher', startedAt: '2026-09-09', voucherValue: 5, redemptions: 312, conversionLiftPct: 14 },
+      { name: 'Weekend flash sale: 600ml Coffee Tumbler', kind: 'flash_sale', startedAt: '2026-10-18', ctrLiftPct: 9, conversionLiftPct: 6 },
+      { name: 'Bottle + tumbler bundle', kind: 'bundle', startedAt: '2026-11-11', conversionLiftPct: 8 },
     ],
-    voucherNorms: { typicalValue: 5, maxValue: 15, typicalQuantity: 50, monthlyBudget: 1500, currency: 'MYR' },
+    voucherNorms: { typicalValue: 5, maxValue: 15, typicalQuantity: 100, monthlyBudget: 1_500, currency: 'MYR' },
   },
   {
+    // Department-style Mall store. Products: cap RM25, case RM39, serum RM49.90, kerepek RM18.90,
+    // earbuds RM129, sneakers RM159. RM8 typical = 5-20% on the mid-priced items; RM30 max for earbuds/sneakers.
     shopId: MALL_SHOP_ID,
     shopName: 'UrbanNest Official Store',
     tier: 'Mall',
-    mainCategory: 'Home & Lifestyle',
+    mainCategory: 'Lifestyle & Electronics',
     region: 'MY',
-    audience: 'young professionals and families across Malaysia, 22-45',
+    audience: 'young working adults across Malaysia shopping gadgets, fashion, beauty and snacks, 20-35',
     followers: 386_200,
     rating: 4.9,
     pastCampaigns: [
-      { name: '12.12 storewide RM10 off', kind: 'voucher', startedAt: '2025-12-12', voucherValue: 10, redemptions: 5_830, conversionLiftPct: 24 },
-      { name: 'Raya snack box flash sale', kind: 'flash_sale', startedAt: '2026-03-20', ctrLiftPct: 35, conversionLiftPct: 19 },
-      { name: 'Sneaker colourway Cap Toss', kind: 'game', startedAt: '2026-11-01', voucherValue: 10, redemptions: 150, ctrLiftPct: 41, conversionLiftPct: 16 },
+      { name: '11.11 RM30 off Wireless Earbuds with ANC', kind: 'voucher', startedAt: '2026-11-11', voucherValue: 30, redemptions: 1_240, conversionLiftPct: 21 },
+      { name: 'Raya flash sale: Kerepek Snack Box', kind: 'flash_sale', startedAt: '2026-03-20', ctrLiftPct: 35, conversionLiftPct: 19 },
+      { name: 'Cap Toss: Everyday Canvas Sneakers colourways', kind: 'game', startedAt: '2026-11-01', voucherValue: 10, redemptions: 150, ctrLiftPct: 41, conversionLiftPct: 16 },
+      { name: 'Serum + phone case gift bundle', kind: 'bundle', startedAt: '2026-08-08', conversionLiftPct: 7 },
     ],
-    voucherNorms: { typicalValue: 10, maxValue: 50, typicalQuantity: 500, monthlyBudget: 25_000, currency: 'MYR' },
+    voucherNorms: { typicalValue: 8, maxValue: 30, typicalQuantity: 300, monthlyBudget: 15_000, currency: 'MYR' },
   },
 ]
 
@@ -129,6 +135,7 @@ export function productContextFor(p: (typeof mockProducts)[number]): ProductCont
     images: p.images ?? [],
     features: [...p.productFeatures],
     storefrontUrl: `/buyer/product/${p.productId}`,
+    shopId: p.shopId,
     category: c?.category ?? p.category ?? 'General',
     specs: { ...(c?.specs ?? {}) },
     variants: (c?.variants ?? []).map((v) => ({ ...v })),
@@ -146,7 +153,7 @@ const at = (iso: string) => Date.parse(iso)
 function session(id: string, productId: string, sellerGoal: string, phase: StudioSession['phase'], createdAt: number,
   draft: StudioSession['draft'] = null): StudioSession {
   return {
-    sessionId: id, productId, sellerGoal, draft, phase, engine: 'mock', createdAt, shopId: PRODUCT_SHOP[productId] ?? DEMO_SHOP_ID,
+    sessionId: id, productId, sellerGoal, draft, phase, engine: 'mock', createdAt, shopId: PRODUCT_SHOP[productId],
     transcript: [{ role: 'seller', text: sellerGoal, at: createdAt }],
   }
 }

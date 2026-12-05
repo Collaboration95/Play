@@ -18,7 +18,7 @@ export type Product = {
   originalPrice?: number
   images?: string[]
   category?: string
-  shopId?: string
+  shopId: ShopId
 }
 
 export type GameTemplate = {
@@ -42,9 +42,15 @@ export type Campaign = {
 
 const img = (id: string) => [1, 2, 3].map((n) => `/products/${id}/${n}.svg`)
 
-/** Demo seller ("Mei") and buyer ("Aina") for the pitch. */
-export const DEMO_SELLER_NAME = "Mei"
+/** Display name of the signed-in demo buyer. */
 export const DEMO_BUYER_NAME = "Aina"
+
+/** Seller shops. Every product below belongs to exactly one (Product.shopId); profiles are seeded server-side. */
+export const shops = [
+  { shopId: "shop-demo", shopName: "Mei's Bottle Co.", tier: "Preferred" },
+  { shopId: "shop-mall", shopName: "UrbanNest Official Store", tier: "Mall" },
+] as const
+export type ShopId = (typeof shops)[number]["shopId"]
 
 export const products: Product[] = [
   {
@@ -71,11 +77,11 @@ export const products: Product[] = [
     price: 25,
     originalPrice: 39,
     currency: "MYR",
-    seller: "Mei's Bottle Co.",
+    seller: "UrbanNest Official Store",
     stock: 120,
     images: img("cap-001"),
     category: "Accessories",
-    shopId: "shop-demo",
+    shopId: "shop-mall",
   },
   {
     productId: "case-001",
@@ -86,11 +92,11 @@ export const products: Product[] = [
     price: 39,
     originalPrice: 59,
     currency: "MYR",
-    seller: "Mei's Bottle Co.",
+    seller: "UrbanNest Official Store",
     stock: 85,
     images: img("case-001"),
     category: "Mobile Accessories",
-    shopId: "shop-demo",
+    shopId: "shop-mall",
   },
   {
     productId: "tumbler-001",

@@ -24,7 +24,7 @@ export class PersistentMap<V> extends Map<string, V> {
     super()
     this.table = table
     this.onTouch = onTouch
-    for (const row of db().prepare(`SELECT key, value FROM ${table}`).all() as Row[]) {
+    for (const row of db().prepare(`SELECT key, value FROM ${table} ORDER BY rowid`).all() as Row[]) {
       try {
         super.set(row.key, JSON.parse(row.value) as V)
         this.written.set(row.key, row.value)
