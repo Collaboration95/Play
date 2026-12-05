@@ -24,8 +24,20 @@ export interface PlayEventsRequest {
 }
 export interface PlayEventsResponse { hints: Extract<HostCommand, { type: 'host.hint' }>['hint'][] }
 
+// POST /api/play -> 409 { error: 'no_tries_left' } when the buyer used all tries, took the consolation or already won.
+// GET  /api/play/status?packageId=   (tries for this buyer + package)
+export interface PlayStatusResponse {
+  tries: NonNullable<CompleteResponse['tries']>
+  consolation: NonNullable<CompleteResponse['consolation']>
+  won: boolean
+}
+
 // POST /api/complete
 export type { CompleteRequest, CompleteResponse }
+
+// POST /api/consolation   (RM1 off, simulated, 7 day expiry; ends the buyer's tries for the package; 409 if not eligible)
+export interface ConsolationRequest { packageId: string }
+export interface ConsolationResponse { voucher: Voucher }
 
 // GET /api/vouchers?productId=   (buyer = cookie "pc_buyer", set by the route if missing)
 export interface VouchersResponse { vouchers: Voucher[] }
@@ -33,7 +45,8 @@ export interface VouchersResponse { vouchers: Voucher[] }
 // POST /api/demo/reset -> { ok: true }
 // GET  /api/demo/status
 export interface DemoStatusResponse {
-  chatEngine: 'mock' | 'mcp'; chatEngineConnected: boolean
+  chatEngine: 'mock' | 'mcp' | 'harness'; chatEngineConnected: boolean
+  harnessUrl?: string; harnessReachable?: boolean   // set when chatEngine is 'harness'
   gameEngine: 'mock' | 'mcp'; gameEngineConnected: boolean
   packages: number; plays: number
 }

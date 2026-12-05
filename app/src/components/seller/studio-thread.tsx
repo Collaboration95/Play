@@ -1,10 +1,11 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useChat } from "@ai-sdk/react"
 import { DefaultChatTransport, type UIMessage } from "ai"
-import { ChevronLeft, Mic, MoreHorizontal, RotateCcw, SendHorizontal, Sparkles } from "lucide-react"
+import { AnimatePresence, motion } from "motion/react"
+import { ArrowDown, ChevronLeft, CloudOff, Mic, MoreHorizontal, RotateCcw, SendHorizontal, Sparkles } from "lucide-react"
 
 import { BottleFill } from "@/components/game-visual"
 import { PhoneFrame } from "@/components/phone-frame"
@@ -19,7 +20,7 @@ import { formatPrice, products as mockProducts, templates as mockTemplates } fro
 import { ChatCardView } from "./cards"
 import { PreviewCard } from "./cards/preview"
 import { PublishedCard } from "./cards/published"
-import { Ai, Me, Typing } from "./chat-primitives"
+import { Ai, Appear, Me, Typing } from "./chat-primitives"
 import { planFromDraft } from "./plan"
 
 export type StudioMessage = UIMessage<unknown, StudioDataParts>
@@ -83,10 +84,31 @@ export function StudioThread({ productId, goal }: { productId: string; goal?: st
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  useEffect(() => {
+  // Follow new content only while the seller is at (or near) the bottom; otherwise offer a jump button.
+  const [atBottom, setAtBottom] = useState(true)
+  const atBottomRef = useRef(true)
+  const onScroll = () => {
     const el = scroller.current
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" })
-  }, [messages, status])
+    if (!el) return
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+    atBottomRef.current = near
+    setAtBottom(near)
+  }
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
+    const el = scroller.current
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior })
+  }, [])
+  useEffect(() => {
+    if (atBottomRef.current) scrollToBottom()
+  }, [messages, status, scrollToBottom])
+  // Cards grow after mount (progress reveal, game host): keep pinned while at the bottom.
+  useEffect(() => {
+    const el = scroller.current?.firstElementChild
+    if (!el || typeof ResizeObserver === "undefined") return
+    const ro = new ResizeObserver(() => atBottomRef.current && scrollToBottom("auto"))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [scrollToBottom])
 
   // Derived state from the transcript.
   const lastAssistant = messages.findLastIndex((m) => m.role === "assistant")
@@ -130,6 +152,15 @@ export function StudioThread({ productId, goal }: { productId: string; goal?: st
     const text = raw.trim()
     if (!text || composerLocked) return
     setInput("")
+    atBottomRef.current = true
+    send(text, { type: "text", text })
+  }
+
+  // Quick replies and preview edit chips are structured nudges the engine always handles (it re-shows
+  // any pending card), so they only wait for the current turn, not for a required card.
+  const sendQuick = (text: string) => {
+    if (busy) return
+    atBottomRef.current = true
     send(text, { type: "text", text })
   }
 
@@ -147,10 +178,15 @@ export function StudioThread({ productId, goal }: { productId: string; goal?: st
     (status === "streaming" && (messages.at(-1)?.role !== "assistant" || !hasVisibleParts(messages.at(-1)!)))
 
   const gameName = latestPackage ? mockTemplates.find((t) => t.id === latestPackage.gameTemplate)?.name : undefined
-  const suggestions =
-    phase === "understand" || phase === "choose_template"
-      ? ["Suggest something fun", "Make it 15s"]
-      : ["Make it harder", "Use brand colours", "Switch to Cap Toss"]
+  const createAnotherHref = `/seller/studio?productId=${encodeURIComponent(productId)}&n=${messages.length}-${sessionId.slice(0, 6)}`
+  const suggestions = suggestionsFor(phase, latestPlan)
+  const typingLabel =
+    phase === "generating" || (status === "submitted" && /^build it$/i.test(lastUserText(messages)))
+      ? "Building..."
+      : status === "submitted"
+        ? "Thinking..."
+        : undefined
+  const hideFirstUser = goal?.trim() ? false : true
 
   return (
     <PhoneFrame className="bg-neutral-50">
@@ -175,9 +211,16 @@ export function StudioThread({ productId, goal }: { productId: string; goal?: st
         </div>
       </header>
 
-      <div ref={scroller} className="no-scrollbar flex-1 space-y-4 overflow-y-auto px-3 py-4">
+      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div
+        ref={scroller}
+        onScroll={onScroll}
+        className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-3 py-4"
+        aria-live="polite"
+      >
+       <div className="space-y-4">
         {/* Product context chip */}
-        <div className="mx-auto flex w-fit items-center gap-2 rounded-full border bg-background py-1 pr-3 pl-1 text-xs shadow-xs">
+        <Appear from="up" className="mx-auto flex w-fit items-center gap-2 rounded-full border bg-background py-1 pr-3 pl-1 text-xs shadow-xs">
           <span className="flex size-7 items-center justify-center overflow-hidden rounded-full bg-sky-100">
             {product.productId === "bottle-001" || !product.emoji ? (
               <span className="scale-[0.45]">
@@ -189,11 +232,12 @@ export function StudioThread({ productId, goal }: { productId: string; goal?: st
           </span>
           <span className="font-medium">{product.productName}</span>
           <span className="font-semibold text-primary">{formatPrice(product.price)}</span>
-        </div>
+        </Appear>
 
         {messages.map((m, mi) =>
           m.role === "user" ? (
-            <Me key={m.id}>{textOf(m)}</Me>
+            // The kickoff message with no seller goal is ours, not the seller's: keep it off the thread.
+            mi === 0 && hideFirstUser ? null : <Me key={m.id}>{textOf(m)}</Me>
           ) : m.role === "assistant" ? (
             <AssistantParts
               key={m.id}
@@ -204,17 +248,26 @@ export function StudioThread({ productId, goal }: { productId: string; goal?: st
               onAnswer={answerCard}
               latestPlan={latestPlan}
               gameName={gameName}
+              productName={product.productName}
+              createAnotherHref={createAnotherHref}
+              onEdit={sendQuick}
+              latestPackage={latestPackage}
             />
           ) : null
         )}
 
-        {showTyping && <Typing />}
+        {showTyping && <Typing label={typingLabel} />}
 
         {error && (
-          <Ai>
-            <span className="block">I couldn&apos;t reach Game Studio just now. Your plan is safe, let&apos;s try again.</span>
+          <Ai className="border-destructive/30">
+            <span className="flex items-center gap-1.5 font-medium">
+              <CloudOff className="size-4 text-destructive" /> Connection hiccup
+            </span>
+            <span className="mt-1 block text-muted-foreground">
+              I couldn&apos;t reach Game Studio just now. Your plan is safe, let&apos;s try again.
+            </span>
             <span className="mt-2 flex gap-2">
-              <Button size="sm" className="rounded-full" onClick={retry}>
+              <Button size="sm" className="rounded-full" onClick={retry} disabled={busy}>
                 <RotateCcw /> Try again
               </Button>
               <Button asChild size="sm" variant="outline" className="rounded-full">
@@ -223,23 +276,53 @@ export function StudioThread({ productId, goal }: { productId: string; goal?: st
             </span>
           </Ai>
         )}
+       </div>
+      </div>
+
+      <AnimatePresence>
+        {!atBottom && (
+          <motion.button
+            type="button"
+            onClick={() => scrollToBottom()}
+            aria-label="Scroll to latest"
+            initial={{ opacity: 0, y: 8, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.9 }}
+            className="absolute bottom-3 left-1/2 z-10 flex size-9 -translate-x-1/2 items-center justify-center rounded-full border bg-background text-primary shadow-md"
+          >
+            <ArrowDown className="size-4" />
+            {busy && <span className="absolute -top-0.5 -right-0.5 size-2.5 animate-pulse rounded-full bg-primary" />}
+          </motion.button>
+        )}
+      </AnimatePresence>
       </div>
 
       {/* Composer: free text always works alongside the cards, unless a required card is waiting */}
       <footer className="space-y-2 border-t bg-background px-3 pt-2 pb-4">
-        <div className="no-scrollbar flex gap-2 overflow-x-auto">
-          {suggestions.map((s) => (
-            <Button
-              key={s}
-              variant="outline"
-              size="sm"
-              className="shrink-0 rounded-full text-xs"
-              disabled={composerLocked}
-              onClick={() => sendText(s)}
-            >
-              {s}
-            </Button>
-          ))}
+        <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3">
+          {phase === "published" ? (
+            <>
+              <Button asChild variant="outline" size="sm" className="shrink-0 rounded-full text-xs">
+                <Link href={createAnotherHref}>Create another</Link>
+              </Button>
+              <Button asChild variant="outline" size="sm" className="shrink-0 rounded-full text-xs">
+                <Link href="/seller/library">Back to library</Link>
+              </Button>
+            </>
+          ) : (
+            suggestions.map((s) => (
+              <Button
+                key={s}
+                variant="outline"
+                size="sm"
+                className="shrink-0 rounded-full text-xs active:scale-95"
+                disabled={busy}
+                onClick={() => sendQuick(s)}
+              >
+                {s}
+              </Button>
+            ))
+          )}
         </div>
         <form
           onSubmit={(e) => {
@@ -249,20 +332,23 @@ export function StudioThread({ productId, goal }: { productId: string; goal?: st
         >
           <InputGroup className="h-11 rounded-full">
             <InputGroupInput
-              placeholder={blockingCard ? "Answer the card above to continue" : "Message Game Studio AI..."}
+              placeholder={
+                blockingCard ? "Answer the card above, or tap a chip" : busy ? "Game Studio AI is replying..." : "Message Game Studio AI..."
+              }
               value={input}
               onChange={(e) => setInput(e.target.value)}
               disabled={!!blockingCard}
+              aria-label="Message Game Studio AI"
             />
             <InputGroupAddon align="inline-end">
-              <InputGroupButton size="icon-xs" variant="ghost" aria-label="Speak" type="button">
+              <InputGroupButton size="icon-xs" variant="ghost" aria-label="Speak" type="button" disabled={composerLocked}>
                 <Mic />
               </InputGroupButton>
               <InputGroupButton
                 size="icon-xs"
                 type="submit"
                 disabled={composerLocked || !input.trim()}
-                className="rounded-full bg-primary text-primary-foreground"
+                className="rounded-full bg-primary text-primary-foreground transition-transform active:scale-90"
                 aria-label="Send"
               >
                 <SendHorizontal />
@@ -285,6 +371,10 @@ function AssistantParts({
   onAnswer,
   latestPlan,
   gameName,
+  productName,
+  createAnotherHref,
+  onEdit,
+  latestPackage,
 }: {
   message: StudioMessage
   stale: boolean
@@ -293,10 +383,16 @@ function AssistantParts({
   onAnswer: (a: CardAnswer, label: string) => void
   latestPlan: ReturnType<typeof planFromDraft>
   gameName?: string
+  productName?: string
+  createAnotherHref: string
+  onEdit: (text: string) => void
+  /** The newest preview in the whole thread; any other preview renders collapsed. */
+  latestPackage?: GamePackage
 }) {
   // If the server streams several versions of one card (e.g. progress updates) without a part id,
   // render only the newest version, at the position of the first one.
-  const parts = message.parts
+  const parts = orderParts(message.parts)
+  const published = parts.some((p) => p.type === "data-published")
   const lastIdxOfCard = new Map<string, number>()
   parts.forEach((p, i) => {
     if (p.type === "data-card") lastIdxOfCard.set(p.data.cardId, i)
@@ -308,6 +404,8 @@ function AssistantParts({
       {parts.map((p, i) => {
         switch (p.type) {
           case "text":
+            // The published card already says it is live and links the feed; drop the raw URL line.
+            if (published && /\/games\?start=/.test(p.text)) return null
             return p.text.trim() ? (
               <Ai key={i}>
                 <span className="whitespace-pre-wrap">{p.text}</span>
@@ -326,13 +424,31 @@ function AssistantParts({
                 disabled={stale || busy}
                 onAnswer={onAnswer}
                 latestPlan={latestPlan}
+                onEdit={stale ? undefined : onEdit}
+                stale={card.kind === "preview" && card.gamePackage !== latestPackage}
               />
             )
           }
           case "data-preview":
-            return <PreviewCard key={i} gamePackage={p.data} />
+            return (
+              <PreviewCard
+                key={`preview-${p.data.id}-${i}`}
+                gamePackage={p.data}
+                onEdit={stale ? undefined : onEdit}
+                editDisabled={busy}
+                stale={p.data !== latestPackage}
+              />
+            )
           case "data-published":
-            return <PublishedCard key={i} {...p.data} gameName={gameName} />
+            return (
+              <PublishedCard
+                key={i}
+                {...p.data}
+                gameName={gameName}
+                productName={productName}
+                createAnotherHref={createAnotherHref}
+              />
+            )
           default:
             return null
         }
@@ -359,4 +475,46 @@ function dedupeCards(parts: Part[]): ChatCard[] {
   const byId = new Map<string, ChatCard>()
   for (const p of parts) if (p.type === "data-card") byId.set(p.data.cardId, p.data)
   return [...byId.values()]
+}
+
+/** The engine sends the preview before its "Try it:" line; show the line first so the game follows it. */
+function orderParts(parts: Part[]): Part[] {
+  const out = [...parts]
+  for (let i = 0; i < out.length - 1; i++) {
+    if (out[i].type !== "data-preview") continue
+    let j = i + 1
+    while (j < out.length && (out[j].type === "data-draft" || out[j].type.startsWith("step-"))) j++
+    const next = out[j]
+    if (next && next.type === "text") {
+      const [pv] = out.splice(i, 1)
+      out.splice(j, 0, pv)
+      i = j
+    }
+  }
+  return out
+}
+
+function suggestionsFor(phase: StudioPhase, plan: ReturnType<typeof planFromDraft>): string[] {
+  const harder = plan?.difficulty === "hard" ? "Make it easier" : "Make it harder"
+  const length = plan?.durationSeconds === 30 ? "Make it 15s" : "Make it 30s"
+  const reward = plan?.reward?.type === "voucher" ? ["RM10 voucher"] : []
+  switch (phase) {
+    case "understand":
+    case "choose_template":
+      return ["Suggest something fun", "Make it 15s"]
+    case "customise":
+    case "confirm":
+      return [harder, length, ...reward]
+    case "generating":
+      return []
+    case "preview":
+      return [harder, length, "No reward"]
+    default:
+      return []
+  }
+}
+
+function lastUserText(messages: StudioMessage[]) {
+  const m = messages.findLast((x) => x.role === "user")
+  return m ? textOf(m).trim() : ""
 }

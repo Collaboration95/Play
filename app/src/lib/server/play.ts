@@ -4,7 +4,7 @@ import type { GamePackage, GameTemplate } from '../contracts/harness-types'
 import type { Voucher } from '../contracts/buyer'
 import './fixtures'
 import { pushGameEvent } from './bus'
-import { newId, store } from './store'
+import { attemptsKey, MAX_TRIES, newId, store, type Attempts } from './store'
 
 export class PlayError extends Error {
   constructor(message: string, public status = 400) { super(message) }
@@ -21,9 +21,63 @@ export function getReplay(template: GameTemplate) { return replays().get(templat
 const MIN_PLAY_MS = 3000
 const REPLAY_TOLERANCE = 5
 
-export function issuePlay(packageId: string): PlaySession {
+// ---------- Tries + consolation (per buyer + package) ----------
+
+export const CONSOLATION_VALUE = 1
+/** Consolation voucher codes start with this (won vouchers start with "PC-"). */
+export const CONSOLATION_PREFIX = 'PCC-'
+
+function attempts(buyerId: string, packageId: string): Attempts {
+  const st = store()
+  const key = attemptsKey(buyerId, packageId)
+  let a = st.attempts.get(key)
+  if (!a) st.attempts.set(key, (a = { used: 0, max: MAX_TRIES, consolationTaken: false, won: false }))
+  return a
+}
+
+const triesOf = (a: Attempts) => ({ used: a.used, max: a.max, left: a.consolationTaken || a.won ? 0 : Math.max(0, a.max - a.used) })
+
+function consolationOf(a: Attempts, pkg: GamePackage) {
+  return {
+    available: pkg.reward.type === 'voucher' && a.used > 0 && !a.won && !a.consolationTaken,
+    label: currencyLabel(CONSOLATION_VALUE, pkg.currency),
+    value: CONSOLATION_VALUE,
+  }
+}
+
+export function playStatus(packageId: string, buyerId: string) {
   const entry = store().packages.get(packageId)
   if (!entry) throw new PlayError(`Unknown packageId ${packageId}`, 404)
+  const a = attempts(buyerId, packageId)
+  return { tries: triesOf(a), consolation: consolationOf(a, entry.pkg), won: a.won }
+}
+
+/** RM1 off voucher after a miss. Marks the consolation taken, which ends the buyer's tries. */
+export function takeConsolation(packageId: string, buyerId: string): Voucher {
+  const st = store()
+  const entry = st.packages.get(packageId)
+  if (!entry) throw new PlayError(`Unknown packageId ${packageId}`, 404)
+  const a = attempts(buyerId, packageId)
+  if (!consolationOf(a, entry.pkg).available) throw new PlayError('not_eligible', 409)
+  a.consolationTaken = true
+  const pkg = entry.pkg
+  const voucher: Voucher = {
+    code: `${CONSOLATION_PREFIX}${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+    packageId: pkg.id, productId: pkg.productId, label: currencyLabel(CONSOLATION_VALUE, pkg.currency), value: CONSOLATION_VALUE,
+    currency: pkg.currency, expiresAt: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(), simulated: true,
+  }
+  st.vouchers.set(buyerId, [...(st.vouchers.get(buyerId) ?? []), voucher])
+  return voucher
+}
+
+/** buyerId is optional for server-side simulations (no tries limit then). */
+export function issuePlay(packageId: string, buyerId?: string): PlaySession {
+  const entry = store().packages.get(packageId)
+  if (!entry) throw new PlayError(`Unknown packageId ${packageId}`, 404)
+  if (buyerId) {
+    const a = attempts(buyerId, packageId)
+    if (a.used >= a.max || a.consolationTaken || a.won) throw new PlayError('no_tries_left', 409)
+  }
   const now = Date.now()
   const session: PlaySession = {
     playId: newId('play'),
@@ -33,7 +87,7 @@ export function issuePlay(packageId: string): PlaySession {
     expiresAt: new Date(now + entry.pkg.gameConfig.durationSeconds * 1000 + 60_000).toISOString(),
     pkg: entry.pkg,
   }
-  store().plays.set(session.playId, { session, used: false, hints: [] })
+  store().plays.set(session.playId, { session, used: false, buyerId, hints: [] })
   return session
 }
 
@@ -92,6 +146,14 @@ export function complete(req: CompleteRequest, buyerId: string): CompleteRespons
     }
   }
 
+  // A try counts only when the verdict is accepted (win or lose).
+  const a = attempts(rec.buyerId ?? buyerId, pkg.id)
+  if (verdict.verifiedOutcome !== 'rejected') {
+    a.used += 1
+    if (verdict.verifiedOutcome === 'win') a.won = true
+  }
+  verdict.tries = triesOf(a)
+  verdict.consolation = consolationOf(a, pkg)
   rec.verdict = verdict
   const entry = st.packages.get(pkg.id)
   if (entry) entry.plays += 1

@@ -7,6 +7,7 @@ import '../fixtures'
 import { emit, pushGameEvent, waitForGameEvents as busWaitForGameEvents, type GameBusEvent } from '../bus'
 import { newId, store } from '../store'
 import { complete, getReplay, issuePlay } from '../play'
+import { loadReplay } from '../replay-loader'
 import { ToolError } from './chat'
 
 function findPackage(packageId: string): GamePackage {
@@ -18,14 +19,21 @@ function findPackage(packageId: string): GamePackage {
   throw new ToolError(`Unknown packageId ${packageId}`)
 }
 
-export function registerTemplate(input: { descriptor: TemplateDescriptor; moduleUrl: string }): { ok: true; template: TemplateInfo } {
+export async function registerTemplate(input: { descriptor: TemplateDescriptor; moduleUrl: string }): Promise<{ ok: true; template: TemplateInfo; replay: boolean }> {
   const d = input.descriptor
+  // Modules under /games/ that export a pure replay() get server-side score verification.
+  let replay = false
+  try {
+    replay = await loadReplay(d.id, input.moduleUrl)
+  } catch (e) {
+    console.warn(`[game] could not load replay from ${input.moduleUrl}: ${(e as Error).message}`)
+  }
   const template: TemplateInfo = {
-    id: d.id, version: d.version, mechanic: d.mechanic, moduleUrl: input.moduleUrl, deterministic: d.deterministic, source: 'engine',
+    id: d.id, version: d.version, mechanic: d.mechanic, moduleUrl: input.moduleUrl, deterministic: replay || d.deterministic, source: 'engine',
   }
   store().templates.set(d.id, template)
   store().engineSeen.game = Date.now()
-  return { ok: true, template }
+  return { ok: true, template, replay }
 }
 
 export function listTemplates(): TemplateInfo[] {

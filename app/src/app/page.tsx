@@ -1,63 +1,66 @@
 import Link from "next/link"
-import { ArrowRight, ShoppingBag, Sparkles } from "lucide-react"
+import { ArrowRight, ShoppingBag, Store } from "lucide-react"
 
+import { DemoStatus } from "@/components/seller-centre/demo-status"
 import { Badge } from "@/components/ui/badge"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 
-const screens = [
+const entries = [
   {
     href: "/seller-centre",
-    title: "Seller Game Studio",
-    description:
-      "Pick a product, describe the goal, let AI pick and configure a mini-game, then preview and publish.",
-    icon: Sparkles,
+    eyebrow: "Seller",
+    title: "Seller Centre",
+    description: "Open Game Studio, pick a product and let AI build and publish a playable game.",
+    icon: Store,
+    className: "bg-slate-900 text-white",
+    iconClass: "bg-white/10 text-orange-400",
+    descClass: "text-slate-300",
   },
   {
-    href: "/buyer",
-    title: "Buyer Playable Feed",
-    description:
-      "Swipe through product mini-games, play, see your score, reveal the product and claim a sample voucher.",
+    href: "/shop",
+    eyebrow: "Buyer",
+    title: "Shopee app",
+    description: "Browse the shop, play product games in the feed and win vouchers.",
     icon: ShoppingBag,
+    className: "bg-primary text-primary-foreground",
+    iconClass: "bg-white/15 text-white",
+    descClass: "text-white/80",
   },
 ]
 
 export default function Home() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col justify-center gap-8 px-6 py-16">
-      <div className="space-y-3">
-        <Badge variant="secondary">UI mock · sample data</Badge>
-        <h1 className="text-4xl font-semibold tracking-tight">Playable Commerce</h1>
-        <p className="text-lg text-muted-foreground">
-          Turn every product into a playable experience.
-        </p>
+    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-6 px-5 py-10">
+      <div className="space-y-2">
+        <Badge variant="secondary">Hackathon demo</Badge>
+        <h1 className="text-3xl font-bold tracking-tight">Playable Commerce</h1>
+        <p className="text-muted-foreground">Turn every product into a playable shopping game.</p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {screens.map(({ href, title, description, icon: Icon }) => (
-          <Link key={href} href={href} className="group">
-            <Card className="h-full transition-colors group-hover:border-primary">
-              <CardHeader>
-                <div className="mb-2 flex size-10 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-                  <Icon className="size-5" />
-                </div>
-                <CardTitle className="flex items-center gap-2">
-                  {title}
-                  <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
-                </CardTitle>
-                <CardDescription>{description}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <code className="text-xs text-muted-foreground">{href}</code>
-              </CardContent>
-            </Card>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        {entries.map(({ href, eyebrow, title, description, icon: Icon, className, iconClass, descClass }) => (
+          <Link
+            key={href}
+            href={href}
+            className={`group flex min-h-40 flex-col justify-between rounded-2xl p-5 shadow-sm transition-transform hover:-translate-y-0.5 ${className}`}
+          >
+            <div className="flex items-center justify-between">
+              <span className={`flex size-11 items-center justify-center rounded-xl ${iconClass}`}>
+                <Icon className="size-6" />
+              </span>
+              <span className="text-xs font-semibold tracking-wider uppercase opacity-80">{eyebrow}</span>
+            </div>
+            <div className="space-y-1 pt-4">
+              <p className="flex items-center gap-2 text-xl font-bold">
+                {title}
+                <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" />
+              </p>
+              <p className={`text-sm ${descClass}`}>{description}</p>
+            </div>
           </Link>
         ))}
       </div>
+
+      <DemoStatus />
     </main>
   )
 }

@@ -89,6 +89,8 @@ export interface CompleteResponse {
   verifiedScore: number;
   rejectReason?: "replay_mismatch" | "play_used" | "play_expired" | "too_fast" | "budget_exhausted" | "already_rewarded";
   reward?: { status: "issued" | "none"; voucherCode?: string; label?: string; simulated: true };
+  tries?: { used: number; max: number; left: number };              // per buyer + package, after this verdict
+  consolation?: { available: boolean; label: string; value: number }; // RM1 off after a miss; taking it ends the tries
 }
 
 // ---------- Snapshot for the chat layer (Raqmi) ----------

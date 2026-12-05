@@ -1,7 +1,6 @@
 import Link from "next/link"
 import {
   Bell,
-  ChevronRight,
   Gamepad2,
   Home,
   Megaphone,
@@ -17,6 +16,7 @@ import {
 } from "lucide-react"
 
 import { PhoneFrame } from "@/components/phone-frame"
+import { StudioEntryCard } from "@/components/seller-centre/studio-entry"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -80,22 +80,7 @@ export default function SellerCentrePage() {
           </CardContent>
         </Card>
 
-        <Link href="/seller/library" className="block">
-          <Card className="gap-0 overflow-hidden rounded-2xl border-primary/30 bg-gradient-to-r from-orange-50 to-amber-50 py-0">
-            <CardContent className="flex items-center gap-3 p-4">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                <Gamepad2 className="size-6" />
-              </div>
-              <div className="flex-1">
-                <p className="flex items-center gap-1.5 font-bold">
-                  Game Studio <Badge className="h-4 px-1.5 text-[9px]">NEW</Badge>
-                </p>
-                <p className="text-sm text-muted-foreground">Turn your products into playable shopping games with AI.</p>
-              </div>
-              <ChevronRight className="size-5 text-primary" />
-            </CardContent>
-          </Card>
-        </Link>
+        <StudioEntryCard />
 
         <section className="space-y-2">
           <h2 className="text-sm font-semibold">Seller tools</h2>

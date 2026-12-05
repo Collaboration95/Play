@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useMemo, useState } from "react"
 import Link from "next/link"
-import { Gamepad2, Plus, Search, Sparkles, Upload } from "lucide-react"
+import { AlertTriangle, Gamepad2, PackageOpen, Play, Plus, RotateCw, Search, Sparkles, Upload } from "lucide-react"
 
 import { BottleFill } from "@/components/game-visual"
 import { PhoneFrame } from "@/components/phone-frame"
+import { useLiveGames, type LibraryRow } from "@/components/seller-centre/use-live-games"
 import { StudioHeader } from "@/components/studio-chrome"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -20,123 +21,146 @@ import {
   ItemSeparator,
   ItemTitle,
 } from "@/components/ui/item"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import type { ProductsResponse, UIProduct } from "@/lib/contracts/api"
 import { cn } from "@/lib/utils"
 
-type GameStatus = "live" | "draft" | "none"
+type Filter = "all" | "live" | "none"
 
-type Row = {
-  id: string
-  name: string
-  price: number
-  stock: number
-  status: GameStatus
-  game?: string
-  stat?: string
-  thumb: React.ReactNode
-}
+const studioHref = (productId: string) => `/seller/studio?productId=${encodeURIComponent(productId)}`
+const feedHref = (packageId: string) => `/games?start=${encodeURIComponent(packageId)}`
 
-// Fallback catalogue (used when GET /api/products fails) plus mock game status per product.
-const mockLibrary: Row[] = [
-  {
-    id: "bottle-001",
-    name: "750ml Water Bottle",
-    price: 30,
-    stock: 240,
-    status: "none",
-    thumb: <BottleFill level={70} size="xs" />,
-  },
-  {
-    id: "cap-001",
-    name: "Classic Baseball Cap",
-    price: 25,
-    stock: 120,
-    status: "live",
-    game: "Cap Toss",
-    stat: "907 plays · 49 vouchers claimed",
-    thumb: <span className="text-3xl">🧢</span>,
-  },
-  {
-    id: "case-001",
-    name: "Shockproof Phone Case",
-    price: 39,
-    stock: 85,
-    status: "draft",
-    game: "Case Match",
-    stat: "Draft · not published",
-    thumb: <span className="text-3xl">📱</span>,
-  },
-  {
-    id: "tote-001",
-    name: "Canvas Tote Bag",
-    price: 19,
-    stock: 300,
-    status: "none",
-    thumb: <span className="text-3xl">👜</span>,
-  },
-  {
-    id: "mug-001",
-    name: "Insulated Coffee Mug",
-    price: 35,
-    stock: 64,
-    status: "none",
-    thumb: <span className="text-3xl">☕</span>,
-  },
-]
-
-// Game status is not part of the products API yet: keep the mock status per product id.
-const mockStatus = new Map(mockLibrary.map((r) => [r.id, r]))
-
-function toRow(p: UIProduct): Row {
-  const m = mockStatus.get(p.productId)
-  return {
-    id: p.productId,
-    name: p.productName,
-    price: p.price,
-    stock: p.stock ?? m?.stock ?? 0,
-    status: m?.status ?? "none",
-    game: m?.game,
-    stat: m?.stat,
-    thumb:
-      p.productId === "bottle-001" ? (
-        <BottleFill level={70} size="xs" />
-      ) : (
-        (m?.thumb ?? <span className="text-3xl">{p.emoji ?? "📦"}</span>)
-      ),
+function Thumb({ row }: { row: LibraryRow }) {
+  if (row.productId === "bottle-001") return <BottleFill level={70} size="xs" />
+  if (row.imageUrl) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={row.imageUrl} alt="" className="size-full object-cover" />
   }
+  return <span className="text-3xl">{row.emoji ?? "📦"}</span>
 }
 
-const studioHref = (productId: string, goal?: string) =>
-  `/seller/studio?productId=${encodeURIComponent(productId)}${goal ? `&goal=${encodeURIComponent(goal)}` : ""}`
+function SkeletonRows() {
+  return (
+    <div className="rounded-2xl border" aria-busy="true" aria-label="Loading products">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className={cn("flex items-center gap-3 px-3 py-3", i > 0 && "border-t")}>
+          <div className="size-16 shrink-0 animate-pulse rounded-xl bg-muted" />
+          <div className="flex-1 space-y-2">
+            <div className="h-3.5 w-3/4 animate-pulse rounded bg-muted" />
+            <div className="h-3.5 w-1/3 animate-pulse rounded bg-muted" />
+            <div className="h-3 w-1/2 animate-pulse rounded bg-muted" />
+          </div>
+          <div className="h-8 w-20 animate-pulse rounded-full bg-muted" />
+        </div>
+      ))}
+    </div>
+  )
+}
 
-const statusBadge: Record<GameStatus, { label: string; className: string }> = {
-  live: { label: "Live game", className: "bg-emerald-50 text-emerald-700" },
-  draft: { label: "Draft", className: "bg-amber-50 text-amber-700" },
-  none: { label: "No game yet", className: "bg-muted text-muted-foreground" },
+function Notice({
+  icon: Icon,
+  title,
+  body,
+  action,
+  tone = "muted",
+}: {
+  icon: React.ComponentType<{ className?: string }>
+  title: string
+  body: string
+  action?: React.ReactNode
+  tone?: "muted" | "error"
+}) {
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed px-6 py-10 text-center">
+      <span
+        className={cn(
+          "flex size-12 items-center justify-center rounded-full",
+          tone === "error" ? "bg-red-50 text-red-600" : "bg-orange-50 text-primary"
+        )}
+      >
+        <Icon className="size-6" />
+      </span>
+      <p className="font-semibold">{title}</p>
+      <p className="text-sm text-muted-foreground">{body}</p>
+      {action && <div className="pt-2">{action}</div>}
+    </div>
+  )
+}
+
+function ProductRow({ row }: { row: LibraryRow }) {
+  const g = row.game
+  return (
+    <Item size="sm" className="px-3 py-3" data-testid={`library-row-${row.productId}`}>
+      <ItemMedia
+        variant="image"
+        className="size-16 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-b from-sky-50 to-orange-50"
+      >
+        <Thumb row={row} />
+      </ItemMedia>
+      <ItemContent className="min-w-0">
+        <ItemTitle className="w-full truncate">{row.productName}</ItemTitle>
+        <p className="text-sm font-semibold text-primary">RM{row.price.toFixed(2)}</p>
+        {g ? (
+          <>
+            <ItemDescription className="flex items-center gap-1.5 text-xs">
+              <Badge variant="secondary" className="bg-emerald-50 px-1.5 text-[10px] text-emerald-700">
+                <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
+                Live
+              </Badge>
+              <span className="truncate font-medium text-foreground">
+                {g.title}
+                {g.count > 1 && ` +${g.count - 1}`}
+              </span>
+            </ItemDescription>
+            <ItemDescription className="truncate text-xs whitespace-nowrap">
+              {g.plays.toLocaleString()} plays
+              {g.rewardRemaining !== null && ` · ${g.rewardRemaining} rewards left`}
+            </ItemDescription>
+          </>
+        ) : (
+          <ItemDescription className="flex items-center gap-1.5 text-xs">
+            <Badge variant="secondary" className="bg-muted px-1.5 text-[10px] text-muted-foreground">
+              No game yet
+            </Badge>
+            <span className="truncate">{row.stock !== undefined ? `${row.stock} in stock` : "Ready to gamify"}</span>
+          </ItemDescription>
+        )}
+      </ItemContent>
+      <ItemActions>
+        {g ? (
+          <Button asChild size="sm" variant="outline" className="h-8 rounded-full px-3 text-xs">
+            <Link href={feedHref(g.packageId)}>
+              <Play /> View in feed
+            </Link>
+          </Button>
+        ) : (
+          <Button asChild size="sm" className="h-8 rounded-full px-3 text-xs">
+            <Link href={studioHref(row.productId)}>
+              <Sparkles /> Create game
+            </Link>
+          </Button>
+        )}
+      </ItemActions>
+    </Item>
+  )
 }
 
 export default function ProductLibraryPage() {
-  const [tab, setTab] = useState("all")
+  const { state, retry } = useLiveGames()
+  const [filter, setFilter] = useState<Filter>("all")
   const [q, setQ] = useState("")
-  const [library, setLibrary] = useState<Row[]>(mockLibrary)
-  useEffect(() => {
-    let alive = true
-    fetch("/api/products")
-      .then((r) => (r.ok ? (r.json() as Promise<ProductsResponse>) : Promise.reject(r.status)))
-      .then((list) => {
-        if (alive && Array.isArray(list) && list.length) setLibrary(list.map(toRow))
-      })
-      .catch(() => {})
-    return () => {
-      alive = false
-    }
-  }, [])
-  const rows = library.filter(
+
+  const all = useMemo(() => (state.status === "ready" ? state.rows : []), [state])
+  const rows = all.filter(
     (p) =>
-      (tab === "all" || (tab === "games" ? p.status !== "none" : p.status === "none")) &&
-      p.name.toLowerCase().includes(q.toLowerCase())
+      (filter === "all" || (filter === "live" ? !!p.game : !p.game)) &&
+      p.productName.toLowerCase().includes(q.trim().toLowerCase())
   )
+  const withGame = all.filter((p) => p.game).length
+  const chips: { id: Filter; label: string; n: number }[] = [
+    { id: "all", label: "All", n: all.length },
+    { id: "live", label: "Live game", n: withGame },
+    { id: "none", label: "No game", n: all.length - withGame },
+  ]
+  const firstWithout = all.find((p) => !p.game) ?? all[0]
 
   return (
     <PhoneFrame>
@@ -147,14 +171,22 @@ export default function ProductLibraryPage() {
           <p className="text-sm text-muted-foreground">Pick a product to turn into a playable game.</p>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        {/* Live games summary */}
+        <div className="grid grid-cols-3 gap-2" data-testid="live-summary">
           {[
-            { k: "Products", v: library.length },
-            { k: "Live games", v: library.filter((p) => p.status === "live").length },
-            { k: "Plays (7d)", v: "907" },
+            { k: "Products", v: state.status === "ready" ? all.length : null },
+            { k: "Live games", v: state.status === "ready" ? state.liveCount : null, live: true },
+            { k: "Total plays", v: state.status === "ready" ? state.totalPlays.toLocaleString() : null },
           ].map((s) => (
             <div key={s.k} className="rounded-xl border bg-card px-3 py-2">
-              <p className="text-lg font-bold">{s.v}</p>
+              {s.v === null ? (
+                <div className="my-1 h-5 w-10 animate-pulse rounded bg-muted" />
+              ) : (
+                <p className="flex items-center gap-1.5 text-lg font-bold">
+                  {s.v}
+                  {s.live && Number(s.v) > 0 && <span className="size-2 animate-pulse rounded-full bg-emerald-500" />}
+                </p>
+              )}
               <p className="text-xs text-muted-foreground">{s.k}</p>
             </div>
           ))}
@@ -167,53 +199,81 @@ export default function ProductLibraryPage() {
           <InputGroupInput placeholder="Search my products" value={q} onChange={(e) => setQ(e.target.value)} />
         </InputGroup>
 
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="w-full">
-            <TabsTrigger value="all">All</TabsTrigger>
-            <TabsTrigger value="games">With game</TabsTrigger>
-            <TabsTrigger value="none">No game</TabsTrigger>
-          </TabsList>
-        </Tabs>
-
-        <ItemGroup className="rounded-2xl border">
-          {rows.map((p, i) => (
-            <div key={p.id}>
-              {i > 0 && <ItemSeparator />}
-              <Item size="sm" className="px-3 py-3">
-                <ItemMedia
-                  variant="image"
-                  className="size-16 items-center justify-center rounded-xl bg-gradient-to-b from-sky-50 to-orange-50"
-                >
-                  {p.thumb}
-                </ItemMedia>
-                <ItemContent className="min-w-0">
-                  <ItemTitle className="truncate">{p.name}</ItemTitle>
-                  <p className="text-sm font-semibold text-primary">RM{p.price.toFixed(2)}</p>
-                  <ItemDescription className="flex items-center gap-1.5 text-xs">
-                    <Badge variant="secondary" className={cn("px-1.5 text-[10px]", statusBadge[p.status].className)}>
-                      {p.status === "live" && <Gamepad2 className="size-3" />}
-                      {statusBadge[p.status].label}
-                    </Badge>
-                    <span className="truncate">{p.stat ?? `${p.stock} in stock`}</span>
-                  </ItemDescription>
-                </ItemContent>
-                <ItemActions>
-                  {p.status === "none" ? (
-                    <Button asChild size="sm" className="rounded-full">
-                      <Link href={studioHref(p.id)}>
-                        <Sparkles /> Create
-                      </Link>
-                    </Button>
-                  ) : (
-                    <Button asChild size="sm" variant="outline" className="rounded-full">
-                      <Link href={studioHref(p.id)}>{p.status === "live" ? "Manage" : "Continue"}</Link>
-                    </Button>
-                  )}
-                </ItemActions>
-              </Item>
-            </div>
+        <div className="no-scrollbar flex gap-2 overflow-x-auto" role="tablist">
+          {chips.map((c) => (
+            <button
+              key={c.id}
+              role="tab"
+              aria-selected={filter === c.id}
+              onClick={() => setFilter(c.id)}
+              className={cn(
+                "flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors",
+                filter === c.id
+                  ? "border-primary bg-orange-50 text-primary"
+                  : "bg-background text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {c.id === "live" && <Gamepad2 className="size-3.5" />}
+              {c.label}
+              {state.status === "ready" && <span className="text-xs opacity-70">{c.n}</span>}
+            </button>
           ))}
-        </ItemGroup>
+        </div>
+
+        {state.status === "loading" && <SkeletonRows />}
+
+        {state.status === "error" && (
+          <Notice
+            icon={AlertTriangle}
+            tone="error"
+            title="Couldn't load your products"
+            body="Check your connection and try again."
+            action={
+              <Button variant="outline" className="rounded-full" onClick={retry}>
+                <RotateCw /> Retry
+              </Button>
+            }
+          />
+        )}
+
+        {state.status === "ready" && all.length === 0 && (
+          <Notice
+            icon={PackageOpen}
+            title="No products yet"
+            body="Upload a product to your shop, then turn it into a game."
+          />
+        )}
+
+        {state.status === "ready" && all.length > 0 && rows.length === 0 && (
+          <Notice
+            icon={Search}
+            title="No matches"
+            body={filter === "live" && !q ? "None of your products has a live game yet." : "Try another search or filter."}
+            action={
+              <Button
+                variant="outline"
+                className="rounded-full"
+                onClick={() => {
+                  setQ("")
+                  setFilter("all")
+                }}
+              >
+                Clear filters
+              </Button>
+            }
+          />
+        )}
+
+        {rows.length > 0 && (
+          <ItemGroup className="rounded-2xl border">
+            {rows.map((p, i) => (
+              <div key={p.productId}>
+                {i > 0 && <ItemSeparator />}
+                <ProductRow row={p} />
+              </div>
+            ))}
+          </ItemGroup>
+        )}
 
         <Button variant="outline" className="w-full rounded-xl border-dashed">
           <Upload /> Upload a new product
@@ -221,8 +281,8 @@ export default function ProductLibraryPage() {
       </main>
 
       <footer className="px-4 pt-2 pb-4">
-        <Button asChild size="lg" className="h-12 w-full rounded-xl text-base">
-          <Link href={studioHref((library.find((p) => p.status === "none") ?? library[0])?.id ?? "bottle-001")}>
+        <Button asChild size="lg" className="h-12 w-full rounded-xl text-base" disabled={!firstWithout}>
+          <Link href={studioHref(firstWithout?.productId ?? "bottle-001")}>
             <Plus /> Create a new game
           </Link>
         </Button>
