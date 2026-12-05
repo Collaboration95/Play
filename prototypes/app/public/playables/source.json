@@ -1,9 +1,9 @@
 {
-  "source": "main (playables/, merged from feat/playables)",
+  "source": "main (submission/, formerly playables/, merged from feat/playables)",
   "sha": "ad2a683560a1a5ad91414a5251db02adbad122c6",
   "paths": {
-    "sdk/pg.js": "playables/web/sdk/pg.js",
-    "games/<slug>/": "playables/games/<slug>/ (hidden games skipped)"
+    "sdk/pg.js": "submission/web/sdk/pg.js",
+    "games/<slug>/": "submission/games/<slug>/ (hidden games skipped)"
   },
-  "note": "Read-only copies of main playables/ (code identical to feat/playables ad2a683). Re-copy from main playables/; do not edit here."
+  "note": "Read-only copies of main submission/ (code identical to feat/playables ad2a683). Re-copy from main submission/; do not edit here."
 }

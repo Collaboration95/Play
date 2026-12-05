@@ -2,7 +2,7 @@
 // Playables host SDK. Every game is one script that calls PG.start({...}).
 // The host owns: canvas (360x640 logical), tap-to-play, 3-2-1 countdown, 20 s timer,
 // pace ramp, score HUD, music + sfx, juice (pops, bursts, shake), end -> postMessage to parent.
-// Contract: playables/GAME-CONTRACT.md
+// Contract: submission/GAME-CONTRACT.md
 (() => {
   const W = 360, H = 640, DURATION = 20;
   const qs = new URLSearchParams(location.search);

@@ -1,6 +1,6 @@
 # Playables games in Shopee Play (GAME_ENGINE=playables)
 
-Guru's Playables (`origin/feat/playables` @ ad2a683, folder `playables/`) plugs into Shopee Play as a game engine and
+Guru's Playables (`origin/feat/playables` @ ad2a683, now folder `submission/` on main) plugs into Shopee Play as a game engine and
 as a game runtime. Nothing in his game format changes.
 
 ## Coming from feat/playables
@@ -9,7 +9,7 @@ What Guru does:
 
 1. Nothing to the game format. Games stay classic scripts calling `PG.start({meta, init, update, draw, onDown...})`
    after `sdk/pg.js`, 360x640, 20 s, `meta.target` (GAME-CONTRACT.md).
-2. Run his server: `cd playables && npm install && npm start` (port 5130). `OPENAI_API_KEY` is optional: without it
+2. Run his server: `cd submission && npm install && npm start` (port 5130). `OPENAI_API_KEY` is optional: without it
    his generator falls back to a tested hand-made game for the product.
 3. Start the app with `GAME_ENGINE=playables` (and `PLAYABLES_URL` if the server is not on `http://localhost:5130`).
 4. Later, optional: accept an inline `product` in `POST /api/generate` (see mismatch 4), emit an input log and a
@@ -72,8 +72,8 @@ cap, consolation. In place of replay:
 ## Run and test
 
 ```bash
-# his server (separate checkout of origin/feat/playables)
-cd playables && npm install && npm start                     # :5130, headless check needs Playwright Chromium
+# his server, from the repo root (submission/ on main)
+cd submission && npm install && npm start                     # :5130, headless check needs Playwright Chromium
 # the app
 cd prototypes/app && GAME_ENGINE=playables CHAT_ENGINE=mock npx next dev --webpack -p 3260
 node scripts/smoke-playables.mjs http://localhost:3260        # plan -> build -> preview -> publish -> play caps -> voucher
