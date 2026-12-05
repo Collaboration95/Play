@@ -19,7 +19,7 @@ There is no mock fallback. If the configured engine is unavailable, `POST /api/s
 ## 1. Run
 
 ```bash
-cd app && npm install && CHAT_ENGINE=mcp npm run dev        # http://localhost:3000
+cd prototypes/app && npm install && CHAT_ENGINE=mcp npm run dev        # http://localhost:3000
 claude mcp add --transport http shopee-play-chat http://localhost:3000/api/mcp/chat   # optional: coding agent
 ```
 
@@ -241,10 +241,10 @@ With the built-in mock game engine you can reproduce this round trip by adding `
   `/refine`.
 - The bridge reads product and seller profile with `getSellerContext` (the `get_seller_context` tool) and sends both on
   `discover` / `suggest`. The harness uses `sellerProfile` for the greeting (`ownerName`), copy tone and its default
-  voucher (see `seller-harness/API_CONTRACT.md`).
+  voucher (see `prototypes/seller-harness/API_CONTRACT.md`).
 - The bridge never calls harness `/generate`, `/publish` or `/api/feed/:id/complete`: builds go through the game layer
   and vouchers are issued only by the app's `POST /api/complete`.
-- Run it with `cd seller-harness && npm i && PORT=3001 npm start` (needs `OPENAI_API_KEY` in `seller-harness/.env`), or
+- Run it with `cd prototypes/seller-harness && npm i && PORT=3001 npm start` (needs `OPENAI_API_KEY` in `prototypes/seller-harness/.env`), or
   add `MOCK_OPENAI=true` for scripted harness output without a key.
 
 ## 5. Test

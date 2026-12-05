@@ -1,6 +1,6 @@
 # Mobile Seller Game Studio API
 
-From `seller-harness/`, run `npm ci` and `MOCK_OPENAI=true npm start`. The default base URL is `http://localhost:3001`. Send JSON with `Content-Type: application/json`. The server supports CORS.
+From `prototypes/seller-harness/`, run `npm ci` and `MOCK_OPENAI=true npm start`. The default base URL is `http://localhost:3001`. Send JSON with `Content-Type: application/json`. The server supports CORS.
 
 Import the frontend contracts with `import type` from `src/types.ts`. The examples below follow one mock session. Keep the returned session ID across screens and use the most recent validated package ID for approval. IDs and timestamps vary per run. Restarting the server clears sessions and the feed.
 

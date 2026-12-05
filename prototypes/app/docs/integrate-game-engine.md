@@ -7,7 +7,7 @@ the studio preview, with the server deciding wins. Your engine is an MCP client 
 ## 1. Run
 
 ```bash
-cd app && npm install && npm run dev        # http://localhost:3000
+cd prototypes/app && npm install && npm run dev        # http://localhost:3000
 claude mcp add --transport http shopee-play-game http://localhost:3000/api/mcp/game   # optional: coding agent
 ```
 
@@ -122,7 +122,7 @@ histogram exclude rejected plays. `wait_for_game_events` long-polls the same bus
 
 ## 4. Ship a module
 
-1. One ESM file at `app/public/games/<template>@<version>.js` (template: `perfect-fill`, `cap-toss`, `case-match`)
+1. One ESM file at `prototypes/app/public/games/<template>@<version>.js` (template: `perfect-fill`, `cap-toss`, `case-match`)
    exporting `descriptor`, `mount(el, emit)` returning `{ send(cmd) }`, and a pure `replay(session, ended) -> { score }`.
 2. Emit `game.ready`, `game.started`, `game.progress` (<= 4/s), `game.ended` with score 0-100 (a claim), metrics,
    the full inputs log and `durationMs`. Envelope `v: 1`, `seq` without gaps.

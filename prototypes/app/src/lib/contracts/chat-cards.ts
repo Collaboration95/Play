@@ -1,5 +1,5 @@
 // Chat-first Seller Studio: typed card protocol between the chat UI and the chat layer
-// (seller-harness). Proposed for Raqmi; lives next to seller-harness/src/types.ts.
+// (seller-harness). Proposed for Raqmi; lives next to prototypes/seller-harness/src/types.ts.
 //
 // Principle: the harness decides WHICH card to show and WHAT the legal options are
 // (from DecisionTrace and the template library). The LLM only writes copy.
