@@ -1,743 +1,602 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { Suspense, useEffect, useRef, useState } from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import {
   ArrowRight,
-  BarChart3,
-  CalendarDays,
   Check,
-  ChevronRight,
-  Clock,
-  Gift,
-  Image as ImageIcon,
+  ChevronLeft,
   Mic,
+  MoreHorizontal,
   Pencil,
-  Play,
-  Plus,
   Radio,
-  Send,
+  Rocket,
+  SendHorizontal,
   Sparkles,
   Store,
   Ticket,
-  Timer,
-  Hand,
-  LayoutGrid,
-  SlidersHorizontal,
-  X,
+  Play,
 } from "lucide-react"
 
 import { BottleFill, GameStage, GameVisual } from "@/components/game-visual"
 import { PhoneFrame } from "@/components/phone-frame"
-import { StudioHeader, Stepper } from "@/components/studio-chrome"
+import { PlayablePreview } from "@/components/playable-preview"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-  InputGroupTextarea,
-} from "@/components/ui/input-group"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemSeparator,
-  ItemTitle,
-} from "@/components/ui/item"
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { formatPrice, products, templates, type TemplateId } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
-const STEPS = ["Product & goal", "Create with AI", "Customise", "Generating", "Ready"] as const
+/*
+ * Chat-first Game Studio. The AI drives the flow and drops decision cards into the chat.
+ * Stage -> harness call: survey answers -> POST /api/seller/suggest,
+ * template pick / tweaks -> POST /api/seller/refine, setup card -> POST /api/seller/generate,
+ * publish card -> POST /api/seller/publish.
+ */
+type Stage = 0 | 1 | 2 | 3 | 4 | 5
 
-const durations = [15, 20, 30]
-const difficulties = ["Easy", "Medium", "Hard"]
+const survey = [
+  {
+    id: "goal",
+    q: "What should this game do for you?",
+    options: ["Show off a feature", "Drive sales this week", "Clear remaining stock", "Launch something new"],
+  },
+  {
+    id: "audience",
+    q: "Who are you trying to reach?",
+    options: ["New shoppers", "My followers", "Bargain hunters"],
+  },
+]
 
-// Screens and field names follow seller-harness/API_CONTRACT.md (5-screen Seller Game Studio).
+const templateFit: Record<TemplateId, { fit: number; why: string }> = {
+  "perfect-fill": { fit: 92, why: "Shoppers literally fill to 750ml." },
+  "cap-toss": { fit: 41, why: "Better for colour variants." },
+  "case-match": { fit: 28, why: "Better for compatibility." },
+}
+
 export default function SellerStudioPage() {
-  const [step, setStep] = useState(0)
-  const [goal, setGoal] = useState("Help shoppers discover its 750ml capacity.")
-  const [prompt, setPrompt] = useState("Create a 20-second timing game. Tap to stop the water at 750ml.")
-  const [duration, setDuration] = useState(20)
-  const [difficulty, setDifficulty] = useState("Easy")
-  const [reward, setReward] = useState({ on: true, value: "5", quantity: [100], minScore: [70] })
-  const [failed, setFailed] = useState(false)
-  const [genReady, setGenReady] = useState(false)
-  const product = products[0]
-  const back = () => setStep((s) => (s === 4 ? 2 : Math.max(0, s - 1)))
+  return (
+    <Suspense>
+      <Studio />
+    </Suspense>
+  )
+}
 
-  const generate = () => {
-    // Demo hook: /seller?demo=fail shows the API's valid:false path.
-    setFailed(new URLSearchParams(window.location.search).get("demo") === "fail")
-    setGenReady(false)
-    setStep(3)
-  }
+function Studio() {
+  const params = useSearchParams()
+  const initial = Math.min(5, Number(params.get("stage") ?? 0)) as Stage
+  const [stage, setStage] = useState<Stage>(initial)
+  const [answers, setAnswers] = useState<string[]>(initial > 0 ? ["Show off a feature", "New shoppers"] : [])
+  const [template, setTemplate] = useState<TemplateId>("perfect-fill")
+  const [cfg, setCfg] = useState({ duration: "20", difficulty: "easy", reward: true, value: "5", quantity: [100], win: [70] })
+  const [run, setRun] = useState("7")
+  const scroller = useRef<HTMLDivElement>(null)
+  const product = products[0]
+
+  useEffect(() => {
+    const el = scroller.current
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: initial === stage ? "auto" : "smooth" })
+  }, [stage, initial])
+
+  useEffect(() => {
+    if (stage !== 3) return
+    const t = setTimeout(() => setStage(4), 3600)
+    return () => clearTimeout(t)
+  }, [stage])
 
   return (
-    <PhoneFrame>
-      <StudioHeader backHref={step === 0 ? "/seller/library" : undefined} onBack={back} />
-      <Stepper steps={STEPS} current={step} />
+    <PhoneFrame className="bg-neutral-50">
+      {/* Header: product context stays pinned */}
+      <header className="border-b bg-background px-2 pt-3 pb-2">
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="icon" asChild className="text-primary hover:text-primary">
+            <Link href="/seller/library" aria-label="Back to product library">
+              <ChevronLeft className="size-5" />
+            </Link>
+          </Button>
+          <div className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Sparkles className="size-4" />
+          </div>
+          <div className="ml-1 flex-1">
+            <p className="text-sm font-semibold">Game Studio AI</p>
+            <p className="text-xs text-muted-foreground">Seller Centre · {product.productName}</p>
+          </div>
+          <Button variant="ghost" size="icon" aria-label="More">
+            <MoreHorizontal className="size-5" />
+          </Button>
+        </div>
+      </header>
 
-      <main className="no-scrollbar flex-1 overflow-y-auto px-4 pb-4">
-        {step === 0 && <ProductAndGoal goal={goal} setGoal={setGoal} />}
-        {step === 1 && <CreateWithAI goal={goal} prompt={prompt} setPrompt={setPrompt} />}
-        {step === 2 && (
-          <Customise
-            duration={duration}
-            difficulty={difficulty}
-            reward={reward}
-            setReward={setReward}
-            cycleDuration={() => setDuration((d) => durations[(durations.indexOf(d) + 1) % durations.length])}
-            cycleDifficulty={() =>
-              setDifficulty((d) => difficulties[(difficulties.indexOf(d) + 1) % difficulties.length])
-            }
-          />
-        )}
-        {step === 3 && (
-          <Generating
-            failed={failed}
-            onDone={() => (failed ? setGenReady(true) : setStep(4))}
-          />
-        )}
-        {step === 4 && (
-          <Ready duration={duration} productName={product.productName} reward={reward} />
-        )}
-      </main>
+      <div ref={scroller} className="no-scrollbar flex-1 space-y-4 overflow-y-auto px-3 py-4">
+        {/* Product context card */}
+        <div className="mx-auto flex w-fit items-center gap-2 rounded-full border bg-background py-1 pr-3 pl-1 text-xs shadow-xs">
+          <span className="flex size-7 items-center justify-center overflow-hidden rounded-full bg-sky-100">
+            <span className="scale-[0.45]">
+              <BottleFill level={70} size="xs" />
+            </span>
+          </span>
+          <span className="font-medium">{product.productName}</span>
+          <span className="font-semibold text-primary">{formatPrice(product.price)}</span>
+        </div>
 
-      {step !== 4 && !(step === 3 && !genReady) && (
-        <footer className="space-y-2 px-4 pt-2 pb-4">
-          {step === 0 && (
-            <Button size="lg" className="h-12 w-full rounded-xl text-base" onClick={() => setStep(1)}>
-              Continue <ArrowRight />
+        <Ai>
+          Hi! Let&apos;s turn your <b>{product.productName}</b> into a playable game. Two quick questions first.
+        </Ai>
+
+        <SurveyCard
+          done={stage > 0}
+          answers={answers}
+          onDone={(a) => {
+            setAnswers(a)
+            setStage(1)
+          }}
+        />
+
+        {stage >= 1 && (
+          <>
+            <Me>
+              {answers[0]} · {answers[1]}
+            </Me>
+            <Ai>
+              Your listing says <b>750ml capacity</b>, so I&apos;d make shoppers notice it. Here are games from your
+              library that fit:
+            </Ai>
+            <TemplatePicker
+              selected={stage > 1 ? template : null}
+              onPick={(t) => {
+                setTemplate(t)
+                setStage(2)
+              }}
+            />
+          </>
+        )}
+
+        {stage >= 2 && (
+          <>
+            <Me>Let&apos;s go with {templates.find((t) => t.id === template)!.name}</Me>
+            <Ai>Great pick. I&apos;ve pre-filled the setup. Change anything, then I&apos;ll build it.</Ai>
+            <SetupCard cfg={cfg} setCfg={setCfg} locked={stage > 2} onGenerate={() => setStage(3)} />
+          </>
+        )}
+
+        {stage >= 3 && (
+          <>
+            {stage === 3 ? (
+              <Ai>
+                <GeneratingCard />
+              </Ai>
+            ) : (
+              <Ai>
+                <span className="flex items-center gap-1.5">
+                  <Check className="size-4 text-success" /> Built and tested: 12/12 checks passed. Try it:
+                </span>
+              </Ai>
+            )}
+          </>
+        )}
+
+        {stage >= 4 && (
+          <>
+            <PlayablePreview duration={Number(cfg.duration)} className="ml-10 h-[300px]" />
+            <PublishCard
+              run={run}
+              setRun={setRun}
+              cfg={cfg}
+              locked={stage > 4}
+              onPublish={() => setStage(5)}
+              onTweak={() => setStage(2)}
+            />
+          </>
+        )}
+
+        {stage >= 5 && (
+          <>
+            <Me>Publish it</Me>
+            <Ai>
+              <span className="block">
+                🎉 <b>Perfect Fill</b> is live in the playable feed for {run} days.
+              </span>
+              <span className="mt-2 flex gap-2">
+                <Button asChild size="sm" className="rounded-full">
+                  <Link href="/buyer">
+                    See it in the feed <ArrowRight />
+                  </Link>
+                </Button>
+                <Button asChild size="sm" variant="outline" className="rounded-full">
+                  <Link href="/seller/library">Back to library</Link>
+                </Button>
+              </span>
+            </Ai>
+          </>
+        )}
+      </div>
+
+      {/* Composer: free text always works alongside the cards (POST /api/seller/refine) */}
+      <footer className="space-y-2 border-t bg-background px-3 pt-2 pb-4">
+        <div className="no-scrollbar flex gap-2 overflow-x-auto">
+          {(stage < 2
+            ? ["Suggest something fun", "Make it 15s"]
+            : ["Make it harder", "Use brand colours", "Switch to Cap Toss"]
+          ).map((s) => (
+            <Button key={s} variant="outline" size="sm" className="shrink-0 rounded-full text-xs">
+              {s}
             </Button>
-          )}
-          {step === 1 && (
-            <Button size="lg" className="h-12 w-full rounded-xl text-base" onClick={() => setStep(2)}>
-              Use this template <ArrowRight />
-            </Button>
-          )}
-          {step === 2 && (
-            <Button size="lg" className="h-12 w-full rounded-xl text-base" onClick={generate}>
-              <Sparkles /> Create game
-            </Button>
-          )}
-          {step === 3 && (
-            <Button size="lg" className="h-12 w-full rounded-xl text-base" onClick={() => setStep(2)}>
-              <Pencil /> Fix settings
-            </Button>
-          )}
-        </footer>
-      )}
+          ))}
+        </div>
+        <InputGroup className="h-11 rounded-full">
+          <InputGroupInput placeholder="Message Game Studio AI..." />
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton size="icon-xs" variant="ghost" aria-label="Speak">
+              <Mic />
+            </InputGroupButton>
+            <InputGroupButton size="icon-xs" className="rounded-full bg-primary text-primary-foreground" aria-label="Send">
+              <SendHorizontal />
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
+      </footer>
     </PhoneFrame>
   )
 }
 
-/* ---------- Screen 1: product & goal (GET /api/products) ---------- */
+/* ---------- chat primitives ---------- */
 
-function ProductAndGoal({ goal, setGoal }: { goal: string; setGoal: (g: string) => void }) {
-  const p = products[0]
+function Ai({ children }: { children: React.ReactNode }) {
   return (
-    <div className="space-y-5">
-      <div>
-        <h2 className="text-xl font-bold">What are you promoting?</h2>
-        <p className="text-sm text-muted-foreground">Select a product and tell us your goal.</p>
+    <div className="flex items-start gap-2">
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
+        <Sparkles className="size-4" />
       </div>
-
-      <Item variant="outline" className="rounded-2xl border-2 border-primary p-3">
-        <ItemMedia variant="image" className="size-24 items-center justify-center rounded-xl bg-gradient-to-b from-sky-50 to-sky-200">
-          <BottleFill level={70} size="xs" />
-        </ItemMedia>
-        <ItemContent>
-          <ItemTitle className="text-lg leading-tight font-bold">{p.productName}</ItemTitle>
-          <p className="text-lg font-bold text-primary">{formatPrice(p.price)}</p>
-          <Badge variant="secondary" className="bg-emerald-50 text-emerald-700">In my shop</Badge>
-        </ItemContent>
-        <ItemActions className="self-start">
-          <span className="flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
-            <Check className="size-3.5" />
-          </span>
-        </ItemActions>
-      </Item>
-      <Button variant="outline" className="-mt-2 w-full rounded-xl">
-        <Plus /> Choose another product
-      </Button>
-
-      <div className="space-y-2">
-        <Label htmlFor="goal" className="text-lg font-bold">What is your goal?</Label>
-        <InputGroup className="rounded-xl">
-          <InputGroupTextarea
-            id="goal"
-            value={goal}
-            maxLength={200}
-            onChange={(e) => setGoal(e.target.value)}
-            className="min-h-24 text-[15px]"
-          />
-          <InputGroupAddon align="block-end">
-            <InputGroupButton variant="ghost" size="icon-xs" aria-label="Speak your goal">
-              <Mic />
-            </InputGroupButton>
-            <span className="ml-auto text-xs text-muted-foreground">{goal.length}/200</span>
-          </InputGroupAddon>
-        </InputGroup>
-        <div className="flex flex-wrap gap-2 pt-1">
-          {["Show the 750ml capacity", "Drive sales this week", "Clear stock"].map((g) => (
-            <Button key={g} variant="outline" size="sm" className="rounded-full" onClick={() => setGoal(g + ".")}>
-              {g}
-            </Button>
-          ))}
-        </div>
+      <div className="max-w-[85%] rounded-2xl rounded-tl-sm bg-background px-3 py-2 text-sm shadow-xs ring-1 ring-border">
+        {children}
       </div>
     </div>
   )
 }
 
-/* ---------- Screen 2: create with AI (POST /suggest, /refine) ---------- */
+function Me({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex justify-end">
+      <div className="max-w-[80%] rounded-2xl rounded-tr-sm bg-primary px-3 py-2 text-sm text-primary-foreground">
+        {children}
+      </div>
+    </div>
+  )
+}
 
-function CreateWithAI({
-  goal,
-  prompt,
-  setPrompt,
+function CardShell({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn("ml-10", className)}>{children}</div>
+}
+
+/* ---------- survey card (-> /suggest) ---------- */
+
+function SurveyCard({
+  done,
+  answers,
+  onDone,
 }: {
-  goal: string
-  prompt: string
-  setPrompt: (p: string) => void
+  done: boolean
+  answers: string[]
+  onDone: (a: string[]) => void
 }) {
-  const p = products[0]
-  const [editing, setEditing] = useState(false)
-  return (
-    <div className="space-y-5">
-      <div>
-        <h2 className="text-xl font-bold">Create with AI</h2>
-        <p className="text-sm text-muted-foreground">Tell me the kind of game you want.</p>
-      </div>
+  const [i, setI] = useState(0)
+  const [picked, setPicked] = useState<string[]>([])
+  const q = survey[Math.min(i, survey.length - 1)]
 
-      <Card className="gap-0 overflow-hidden rounded-2xl py-0">
-        <Item size="sm" className="rounded-none bg-muted/60 px-3">
-          <ItemMedia variant="image" className="size-12 items-center justify-center rounded-lg bg-gradient-to-b from-sky-50 to-sky-200">
-            <BottleFill level={70} size="xs" />
-          </ItemMedia>
-          <ItemContent>
-            <ItemTitle>{p.productName}</ItemTitle>
-            <p className="text-sm font-semibold text-primary">{formatPrice(p.price)}</p>
-          </ItemContent>
-        </Item>
-        <p className="bg-sky-50 px-4 py-3 text-sm text-sky-950">{goal}</p>
-      </Card>
-
-      <div className="flex gap-2">
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
-          <Sparkles className="size-4" />
-        </div>
-        <div className="flex-1 space-y-2">
-          <p className="text-sm font-medium">Here is a game idea for you:</p>
-          {editing ? (
-            <InputGroup className="rounded-2xl">
-              <InputGroupTextarea value={prompt} onChange={(e) => setPrompt(e.target.value)} className="min-h-20" />
-              <InputGroupAddon align="block-end">
-                <InputGroupButton size="xs" className="ml-auto" onClick={() => setEditing(false)}>
-                  Save
-                </InputGroupButton>
-              </InputGroupAddon>
-            </InputGroup>
-          ) : (
-            <div className="relative rounded-2xl rounded-tl-sm bg-accent p-3 pr-9 text-sm">
-              {prompt}
-              <Button
-                variant="ghost"
-                size="icon"
-                className="absolute top-1 right-1 size-7"
-                aria-label="Edit prompt"
-                onClick={() => setEditing(true)}
-              >
-                <Pencil className="size-3.5" />
-              </Button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        <p className="text-sm font-semibold">Recommended template</p>
-        <Item variant="outline" className="rounded-2xl border-primary/40 bg-accent/40 p-3">
-          <ItemMedia variant="image" className="size-16 overflow-hidden rounded-xl">
-            <GameStage className="size-16">
-              <div className="flex h-full items-center justify-center">
-                <BottleFill level={55} size="xs" />
-              </div>
-            </GameStage>
-          </ItemMedia>
-          <ItemContent>
-            <ItemTitle className="text-base font-bold">
-              Perfect Fill <Badge variant="outline" className="text-[10px]">750ml</Badge>
-            </ItemTitle>
-            <ItemDescription>A simple timing challenge to showcase capacity.</ItemDescription>
-          </ItemContent>
-          <ItemActions className="self-start">
-            <span className="flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
-              <Check className="size-3.5" />
-            </span>
-          </ItemActions>
-        </Item>
-      </div>
-
-      <InputGroup className="h-11 rounded-full">
-        <InputGroupAddon>
-          <Sparkles className="text-primary" />
-        </InputGroupAddon>
-        <InputGroupInput placeholder="Modify or add details..." />
-        <InputGroupAddon align="inline-end">
-          <InputGroupButton size="icon-xs" variant="ghost" aria-label="Speak">
-            <Mic />
-          </InputGroupButton>
-        </InputGroupAddon>
-      </InputGroup>
-      <p className="-mt-3 text-center text-xs text-muted-foreground">
-        Try &ldquo;Switch to Cap Toss&rdquo; or &ldquo;make it 15 seconds&rdquo;
-      </p>
-    </div>
-  )
-}
-
-/* ---------- Screen 3: choose & customise (POST /generate overrides + reward) ---------- */
-
-type RewardState = { on: boolean; value: string; quantity: number[]; minScore: number[] }
-
-function Customise({
-  duration,
-  difficulty,
-  reward,
-  setReward,
-  cycleDuration,
-  cycleDifficulty,
-}: {
-  duration: number
-  difficulty: string
-  reward: RewardState
-  setReward: (r: RewardState) => void
-  cycleDuration: () => void
-  cycleDifficulty: () => void
-}) {
-  const [template, setTemplate] = useState<TemplateId>("perfect-fill")
-  const rows = [
-    { icon: Clock, label: "Duration", value: `${duration} seconds`, onClick: cycleDuration },
-    { icon: BarChart3, label: "Difficulty", value: difficulty, onClick: cycleDifficulty },
-    { icon: ImageIcon, label: "Product", value: "750ml Water Bottle" },
-  ]
-  const maxSubsidy = Number(reward.value) * reward.quantity[0]
-  return (
-    <div className="space-y-5">
-      <GameStage className="h-48 rounded-2xl">
-        <Badge className="absolute top-3 left-3 z-10 rounded-full bg-white px-3 text-sm font-extrabold text-primary shadow">
-          {templates.find((t) => t.id === template)!.name}
-        </Badge>
-        <div className="flex h-full flex-col items-center justify-center pt-4">
-          {template === "perfect-fill" ? <BottleFill level={60} size="sm" /> : <div className="scale-75"><GameVisual template={template} /></div>}
-          <Button
-            size="icon"
-            aria-label="Play template demo"
-            className="absolute top-1/2 left-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sky-900/70 hover:bg-sky-900/80"
-          >
-            <Play className="size-6 fill-white" />
-          </Button>
-        </div>
-      </GameStage>
-
-      <ToggleGroup
-        type="single"
-        variant="outline"
-        value={template}
-        onValueChange={(v) => v && setTemplate(v as TemplateId)}
-        className="w-full"
-      >
-        {templates.map((t) => (
-          <ToggleGroupItem
-            key={t.id}
-            value={t.id}
-            className="flex-1 text-xs data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-primary"
-          >
-            {t.name}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-
-      <div className="space-y-2">
-        <h2 className="text-xl font-bold">Customise your game</h2>
-        <ItemGroup className="rounded-2xl border">
-          {rows.map((r, i) => (
-            <div key={r.label}>
-              {i > 0 && <ItemSeparator />}
-              <Item asChild size="sm" className="rounded-none px-4 py-3">
-                <button onClick={r.onClick} className="w-full text-left">
-                  <ItemMedia variant="icon" className="border-0 bg-transparent">
-                    <r.icon className="size-5" />
-                  </ItemMedia>
-                  <ItemContent>
-                    <ItemTitle className="font-semibold">{r.label}</ItemTitle>
-                  </ItemContent>
-                  <ItemActions className="text-sm">
-                    {r.value}
-                    <ChevronRight className="size-4 text-muted-foreground" />
-                  </ItemActions>
-                </button>
-              </Item>
-            </div>
-          ))}
-          <ItemSeparator />
-          <Item size="sm" className="rounded-none px-4 py-3">
-            <ItemMedia variant="icon" className="border-0 bg-transparent">
-              <Ticket className="size-5" />
-            </ItemMedia>
-            <ItemContent>
-              <ItemTitle className="font-semibold">
-                Reward <span className="font-normal text-muted-foreground">(optional)</span>
-              </ItemTitle>
-            </ItemContent>
-            <ItemActions>
-              <Switch
-                aria-label="Attach voucher"
-                checked={reward.on}
-                onCheckedChange={(on) => setReward({ ...reward, on })}
-              />
-            </ItemActions>
-          </Item>
-          {reward.on && (
-            <div className="space-y-4 border-t bg-accent/30 px-4 py-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <Label className="text-xs">Voucher</Label>
-                  <Select value={reward.value} onValueChange={(value) => setReward({ ...reward, value })}>
-                    <SelectTrigger className="w-full bg-background"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {["3", "5", "10"].map((v) => <SelectItem key={v} value={v}>RM{v} off</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Max spend</Label>
-                  <div className="flex h-9 items-center rounded-md border bg-background px-3 text-sm font-bold text-primary">
-                    RM{maxSubsidy}
-                  </div>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <div className="flex justify-between text-xs">
-                  <Label className="text-xs">Quantity</Label>
-                  <span className="font-semibold">{reward.quantity[0]} vouchers</span>
-                </div>
-                <Slider value={reward.quantity} onValueChange={(quantity) => setReward({ ...reward, quantity })} min={10} max={500} step={10} />
-              </div>
-              <div className="space-y-2">
-                <div className="flex justify-between text-xs">
-                  <Label className="text-xs">Win at score</Label>
-                  <span className="font-semibold">{reward.minScore[0]}+ / 100</span>
-                </div>
-                <Slider value={reward.minScore} onValueChange={(minScore) => setReward({ ...reward, minScore })} min={0} max={100} step={5} />
-              </div>
-              <p className="text-xs text-muted-foreground">Simulated voucher, shown to shoppers before they play.</p>
-            </div>
-          )}
-        </ItemGroup>
-      </div>
-    </div>
-  )
-}
-
-/* ---------- Screen 4: generating (POST /generate -> GenerationResult) ---------- */
-
-const genTasks = [
-  { title: "Configure template", desc: "Set duration, difficulty and rules" },
-  { title: "Apply product assets", desc: "Use your product image and branding" },
-  { title: "Test gameplay", desc: "Ensure it is fun and ready to publish" },
-]
-
-function Generating({ failed, onDone }: { failed: boolean; onDone: () => void }) {
-  const [done, setDone] = useState(0)
-  const failAt = failed ? 1 : -1
-  const finished = done >= genTasks.length || (failed && done > failAt)
-
-  useEffect(() => {
-    if (finished) {
-      const t = setTimeout(onDone, failed ? 0 : 700)
-      return () => clearTimeout(t)
-    }
-    const t = setTimeout(() => setDone((d) => d + 1), 1100)
-    return () => clearTimeout(t)
-  }, [done, finished, failed, onDone])
-
-  const status = (i: number) =>
-    failed && i >= failAt && done > failAt ? "failed" : i < done ? "passed" : i === done ? "running" : "pending"
-
-  return (
-    <div className="space-y-5 pt-2">
-      <div className="relative mx-auto flex size-48 items-center justify-center rounded-full bg-gradient-to-b from-sky-50 to-violet-50">
-        <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90" aria-hidden>
-          <circle cx="50" cy="50" r="46" className="fill-none stroke-sky-100" strokeWidth="3" />
-          <circle
-            cx="50"
-            cy="50"
-            r="46"
-            pathLength={100}
-            strokeDasharray={`${(Math.min(done + 0.5, 3) / 3) * 100} 100`}
-            className={cn("fill-none transition-all duration-700", finished && failed ? "stroke-destructive" : "stroke-sky-500")}
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-        </svg>
-        <BottleFill level={30 + done * 20} size="sm" />
-      </div>
-      <div className="text-center">
-        <h2 className="text-xl font-bold">{finished && failed ? "We couldn't finish your game" : "Generating your game..."}</h2>
-        <p className="text-sm text-muted-foreground">
-          {finished && failed
-            ? "A check failed. Fix the setting below and try again."
-            : "Creating a playable experience for your 750ml Water Bottle."}
-        </p>
-      </div>
-      <ItemGroup className="rounded-2xl border">
-        {genTasks.map((t, i) => {
-          const st = status(i)
-          return (
-            <div key={t.title}>
-              {i > 0 && <ItemSeparator />}
-              <Item size="sm" className="px-4">
-                <ItemMedia>
-                  {st === "passed" ? (
-                    <span className="flex size-6 items-center justify-center rounded-full bg-success text-white"><Check className="size-4" /></span>
-                  ) : st === "failed" ? (
-                    <span className="flex size-6 items-center justify-center rounded-full bg-destructive text-white"><X className="size-4" /></span>
-                  ) : st === "running" ? (
-                    <span className="size-6 animate-spin rounded-full border-[3px] border-sky-100 border-t-sky-500" />
-                  ) : (
-                    <span className="size-6 rounded-full border-2" />
-                  )}
-                </ItemMedia>
-                <ItemContent>
-                  <ItemTitle>{t.title}</ItemTitle>
-                  <ItemDescription>
-                    {st === "failed" && i === failAt
-                      ? "Invalid simulated reward value, quantity or score threshold."
-                      : st === "failed"
-                        ? "Blocked by failed configuration or asset checks."
-                        : t.desc}
-                  </ItemDescription>
-                </ItemContent>
-              </Item>
-            </div>
-          )
-        })}
-      </ItemGroup>
-    </div>
-  )
-}
-
-/* ---------- Screen 5: ready (preview, POST /publish, Edit prompt -> /refine) ---------- */
-
-function Ready({
-  duration,
-  productName,
-  reward,
-}: {
-  duration: number
-  productName: string
-  reward: RewardState
-}) {
-  const [optionsOpen, setOptionsOpen] = useState(false)
-  const [run, setRun] = useState("7")
-  const [placements, setPlacements] = useState({ feed: true, shop: true, live: false })
-  const [perShopper, setPerShopper] = useState("1")
-  const [daily, setDaily] = useState("25")
-  const [published, setPublished] = useState(false)
-
-  if (published) {
+  if (done) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-4 pt-10 text-center">
-        <div className="flex size-20 items-center justify-center rounded-full bg-accent text-primary">
-          <Send className="size-9" />
-        </div>
-        <div>
-          <h2 className="text-xl font-bold">Published to the playable feed</h2>
-          <p className="text-sm text-muted-foreground">Perfect Fill for {productName} is live for {run} days.</p>
-        </div>
-        <Button asChild size="lg" className="h-12 w-full rounded-xl">
-          <Link href="/buyer">Open buyer feed <ArrowRight /></Link>
-        </Button>
-      </div>
+      <CardShell>
+        <Card className="gap-1 rounded-2xl py-3 opacity-80">
+          <CardContent className="space-y-1 px-4 text-xs">
+            {survey.map((s, k) => (
+              <p key={s.id} className="flex justify-between gap-2">
+                <span className="text-muted-foreground">{s.q}</span>
+                <span className="font-medium">{answers[k]}</span>
+              </p>
+            ))}
+          </CardContent>
+        </Card>
+      </CardShell>
     )
   }
 
   return (
-    <div className="space-y-3">
-      <div>
-        <h2 className="text-xl font-bold">Your game is ready!</h2>
-        <p className="text-sm text-muted-foreground">Test it below before publishing.</p>
-      </div>
-      <PlayablePreview duration={duration} />
-      <button
-        onClick={() => setOptionsOpen(true)}
-        className="flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left"
-      >
-        <SlidersHorizontal className="size-5 text-primary" />
-        <div className="flex-1 text-sm">
-          <p className="font-semibold">Publish options</p>
-          <p className="text-xs text-muted-foreground">
-            {run} days · feed + shop · {reward.on ? `RM${reward.value} × ${reward.quantity[0]}, win at ${reward.minScore[0]}+` : "no reward"}
-          </p>
-        </div>
-        <ChevronRight className="size-4 text-muted-foreground" />
-      </button>
-      <Button size="lg" className="h-12 w-full rounded-xl text-base" onClick={() => setPublished(true)}>
-        <Send /> Publish to playable feed
-      </Button>
-      <Button variant="outline" size="lg" className="h-11 w-full rounded-xl">
-        <Pencil /> Edit prompt
-      </Button>
-
-      <Sheet open={optionsOpen} onOpenChange={setOptionsOpen}>
-        <SheetContent side="bottom" className="mx-auto max-w-[390px] gap-0 rounded-t-3xl">
-          <SheetHeader>
-            <SheetTitle>Publish options</SheetTitle>
-            <SheetDescription>Where it runs and how vouchers are capped.</SheetDescription>
-          </SheetHeader>
-          <div className="space-y-5 px-4 pb-6">
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2"><CalendarDays className="size-4 text-primary" /> Campaign run</Label>
-              <ToggleGroup type="single" variant="outline" value={run} onValueChange={(v) => v && setRun(v)} className="w-full">
-                {["3", "7", "14"].map((d) => (
-                  <ToggleGroupItem key={d} value={d} className="flex-1 data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-primary">
-                    {d} days
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-            </div>
-            <div className="space-y-1">
-              <Label className="flex items-center gap-2"><LayoutGrid className="size-4 text-primary" /> Placement</Label>
-              {[
-                { key: "feed" as const, icon: Play, title: "Playable feed", locked: true },
-                { key: "shop" as const, icon: Store, title: "My shop page" },
-                { key: "live" as const, icon: Radio, title: "Live sessions", soon: true },
-              ].map((p) => (
-                <Item key={p.key} size="sm" className="px-0 py-1.5">
-                  <ItemMedia variant="icon"><p.icon /></ItemMedia>
-                  <ItemContent>
-                    <ItemTitle>
-                      {p.title}
-                      {p.soon && <Badge variant="outline" className="text-[10px]">Future</Badge>}
-                    </ItemTitle>
-                  </ItemContent>
-                  <ItemActions>
-                    <Switch
-                      aria-label={p.title}
-                      checked={placements[p.key]}
-                      disabled={p.locked || p.soon}
-                      onCheckedChange={(v) => setPlacements((s) => ({ ...s, [p.key]: v }))}
-                    />
-                  </ItemActions>
-                </Item>
+    <CardShell>
+      <Card className="gap-3 rounded-2xl py-4">
+        <CardHeader className="px-4">
+          <div className="flex items-center justify-between">
+            <Badge variant="secondary" className="text-[10px]">
+              Quick survey · {i + 1} of {survey.length}
+            </Badge>
+            <div className="flex gap-1">
+              {survey.map((s, k) => (
+                <span key={s.id} className={cn("h-1.5 w-5 rounded-full", k <= i ? "bg-primary" : "bg-muted")} />
               ))}
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="flex items-center gap-1 text-xs"><Gift className="size-3.5 text-primary" /> Per shopper</Label>
-                <Select value={perShopper} onValueChange={setPerShopper}>
-                  <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                  <SelectContent>{["1", "2", "3"].map((v) => <SelectItem key={v} value={v}>{v} max</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Daily cap</Label>
-                <Select value={daily} onValueChange={setDaily}>
-                  <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                  <SelectContent>{["10", "25", "50"].map((v) => <SelectItem key={v} value={v}>{v} per day</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
-            </div>
-            <Button className="h-11 w-full rounded-xl" onClick={() => setOptionsOpen(false)}>Done</Button>
           </div>
-        </SheetContent>
-      </Sheet>
+          <CardTitle className="pt-1 text-base">{q.q}</CardTitle>
+        </CardHeader>
+        <CardContent className="px-4">
+          <RadioGroup
+            value={picked[i] ?? ""}
+            onValueChange={(v) => {
+              const next = [...picked]
+              next[i] = v
+              setPicked(next)
+              if (i < survey.length - 1) setTimeout(() => setI(i + 1), 250)
+              else setTimeout(() => onDone(next), 250)
+            }}
+            className="gap-2"
+          >
+            {q.options.map((o) => (
+              <Label
+                key={o}
+                htmlFor={`${q.id}-${o}`}
+                className={cn(
+                  "flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 font-normal",
+                  picked[i] === o && "border-primary bg-accent"
+                )}
+              >
+                <RadioGroupItem value={o} id={`${q.id}-${o}`} />
+                {o}
+              </Label>
+            ))}
+          </RadioGroup>
+        </CardContent>
+        <CardFooter className="justify-between px-4 text-xs text-muted-foreground">
+          <span>Or just type your answer below</span>
+          <button className="font-medium text-primary" onClick={() => (i < survey.length - 1 ? setI(i + 1) : onDone(picked))}>
+            Skip
+          </button>
+        </CardFooter>
+      </Card>
+    </CardShell>
+  )
+}
+
+/* ---------- template options from the library (-> /refine overrides.gameTemplate) ---------- */
+
+function TemplatePicker({ selected, onPick }: { selected: TemplateId | null; onPick: (t: TemplateId) => void }) {
+  return (
+    <div className="no-scrollbar -mr-3 ml-10 flex snap-x gap-2 overflow-x-auto pr-3 pb-1">
+      {templates.map((t) => {
+        const fit = templateFit[t.id]
+        const best = t.id === "perfect-fill"
+        const isSel = selected === t.id
+        return (
+          <Card
+            key={t.id}
+            className={cn(
+              "w-44 shrink-0 snap-start gap-0 overflow-hidden rounded-2xl py-0",
+              best && "border-primary",
+              selected && !isSel && "opacity-50"
+            )}
+          >
+            <GameStage
+              tone={t.id === "perfect-fill" ? "sky" : t.id === "cap-toss" ? "sunset" : "lilac"}
+              className="h-28"
+            >
+              {best && <Badge className="absolute top-2 left-2 z-10 text-[10px]">Best fit</Badge>}
+              <div className="flex h-full items-center justify-center">
+                {t.id === "perfect-fill" ? (
+                  <BottleFill level={55} size="xs" />
+                ) : (
+                  <div className="origin-center scale-[0.4]">
+                    <GameVisual template={t.id} />
+                  </div>
+                )}
+              </div>
+            </GameStage>
+            <CardContent className="space-y-1 px-3 pt-2">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-bold">{t.name}</p>
+                <span className={cn("text-xs font-semibold", best ? "text-primary" : "text-muted-foreground")}>
+                  {fit.fit}% fit
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">{fit.why}</p>
+            </CardContent>
+            <CardFooter className="px-3 pt-2 pb-3">
+              <Button
+                size="sm"
+                variant={best ? "default" : "outline"}
+                className="w-full rounded-full"
+                disabled={!!selected}
+                onClick={() => onPick(t.id)}
+              >
+                {isSel ? (
+                  <>
+                    <Check /> Chosen
+                  </>
+                ) : (
+                  "Choose"
+                )}
+              </Button>
+            </CardFooter>
+          </Card>
+        )
+      })}
     </div>
   )
 }
 
-function PlayablePreview({ duration }: { duration: number }) {
-  const TARGET = 75
-  const [level, setLevel] = useState(0)
-  const [state, setState] = useState<"idle" | "filling" | "stopped">("idle")
-  const [score, setScore] = useState(0)
-  const raf = useRef(0)
-  const levelRef = useRef(0)
+/* ---------- setup decision card (-> /generate) ---------- */
 
-  const stop = useCallback(() => {
-    cancelAnimationFrame(raf.current)
-    setState("stopped")
-    setScore(Math.round(Math.max(0, 100 - Math.abs(levelRef.current - TARGET) * 4)))
-  }, [])
+type Cfg = { duration: string; difficulty: string; reward: boolean; value: string; quantity: number[]; win: number[] }
 
-  useEffect(() => {
-    if (state !== "filling") return
-    const start = performance.now()
-    const tick = (t: number) => {
-      const next = Math.min(100, ((t - start) / 2600) * 100)
-      levelRef.current = next
-      setLevel(next)
-      if (next >= 100) return stop()
-      raf.current = requestAnimationFrame(tick)
-    }
-    raf.current = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf.current)
-  }, [state, stop])
-
-  const onTap = () => {
-    if (state === "idle") setState("filling")
-    else if (state === "filling") stop()
-    else {
-      setLevel(0)
-      setScore(0)
-      setState("idle")
-    }
-  }
-
+function SetupCard({
+  cfg,
+  setCfg,
+  locked,
+  onGenerate,
+}: {
+  cfg: Cfg
+  setCfg: (c: Cfg) => void
+  locked: boolean
+  onGenerate: () => void
+}) {
+  const toggle = "flex-1 data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-primary"
   return (
-    <GameStage className="h-[380px] rounded-2xl">
-      <div className="flex items-center justify-between p-3">
-        <Badge className="h-8 rounded-full bg-sky-900/75 px-3 text-sm">Score <b className="ml-1 text-base">{score}</b></Badge>
-        <Badge className="h-8 gap-1 rounded-full bg-sky-900/75 px-3 text-sm"><Timer className="size-4" /> {duration}s</Badge>
-      </div>
-      <div className="flex justify-center pt-2">
-        <BottleFill level={level} target={TARGET} />
-      </div>
-      <Button
-        onClick={onTap}
-        size="lg"
-        className="absolute bottom-4 left-1/2 h-12 -translate-x-1/2 rounded-full border-4 border-white bg-sky-700 px-6 text-base font-bold shadow-lg hover:bg-sky-800"
-      >
-        <Hand className="size-5" />
-        {state === "idle" ? "Tap to start" : state === "filling" ? "Tap to stop!" : "Play again"}
-      </Button>
-    </GameStage>
+    <CardShell>
+      <Card className={cn("gap-4 rounded-2xl py-4", locked && "pointer-events-none opacity-70")}>
+        <CardHeader className="px-4">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Pencil className="size-4 text-primary" /> Game setup
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4 px-4">
+          <div className="space-y-1.5">
+            <Label className="text-xs">Duration</Label>
+            <ToggleGroup type="single" variant="outline" size="sm" value={cfg.duration} onValueChange={(v) => v && setCfg({ ...cfg, duration: v })} className="w-full">
+              {["15", "20", "30"].map((d) => (
+                <ToggleGroupItem key={d} value={d} className={toggle}>{d}s</ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Difficulty</Label>
+            <ToggleGroup type="single" variant="outline" size="sm" value={cfg.difficulty} onValueChange={(v) => v && setCfg({ ...cfg, difficulty: v })} className="w-full">
+              {["easy", "medium", "hard"].map((d) => (
+                <ToggleGroupItem key={d} value={d} className={cn(toggle, "capitalize")}>{d}</ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
+          <div className="space-y-3 rounded-xl bg-accent/50 p-3">
+            <div className="flex items-center justify-between">
+              <Label className="flex items-center gap-1.5"><Ticket className="size-4 text-primary" /> Voucher reward</Label>
+              <Switch checked={cfg.reward} onCheckedChange={(reward) => setCfg({ ...cfg, reward })} aria-label="Voucher reward" />
+            </div>
+            {cfg.reward && (
+              <>
+                <div className="flex items-center gap-2">
+                  <Select value={cfg.value} onValueChange={(value) => setCfg({ ...cfg, value })}>
+                    <SelectTrigger size="sm" className="w-28 bg-background"><SelectValue /></SelectTrigger>
+                    <SelectContent>{["3", "5", "10"].map((v) => <SelectItem key={v} value={v}>RM{v} off</SelectItem>)}</SelectContent>
+                  </Select>
+                  <span className="text-xs text-muted-foreground">× {cfg.quantity[0]} =</span>
+                  <span className="ml-auto text-sm font-bold text-primary">RM{Number(cfg.value) * cfg.quantity[0]} max</span>
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs"><span>Quantity</span><span className="font-semibold">{cfg.quantity[0]}</span></div>
+                  <Slider value={cfg.quantity} onValueChange={(quantity) => setCfg({ ...cfg, quantity })} min={10} max={500} step={10} />
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs"><span>Win at score</span><span className="font-semibold">{cfg.win[0]}+</span></div>
+                  <Slider value={cfg.win} onValueChange={(win) => setCfg({ ...cfg, win })} min={0} max={100} step={5} />
+                </div>
+              </>
+            )}
+          </div>
+        </CardContent>
+        {!locked && (
+          <CardFooter className="px-4">
+            <Button className="h-11 w-full rounded-xl" onClick={onGenerate}>
+              <Sparkles /> Build my game
+            </Button>
+          </CardFooter>
+        )}
+      </Card>
+    </CardShell>
   )
 }
 
+/* ---------- generating (inline result of /generate) ---------- */
+
+const genSteps = ["Configure template", "Apply product assets", "Test gameplay"]
+
+function GeneratingCard() {
+  const [done, setDone] = useState(0)
+  useEffect(() => {
+    if (done >= genSteps.length) return
+    const t = setTimeout(() => setDone((d) => d + 1), 1100)
+    return () => clearTimeout(t)
+  }, [done])
+  return (
+    <span className="block w-56 space-y-2">
+      <span className="block font-medium">Building your game...</span>
+      {genSteps.map((s, i) => (
+        <span key={s} className="flex items-center gap-2 text-xs">
+          {i < done ? (
+            <span className="flex size-4 items-center justify-center rounded-full bg-success text-white"><Check className="size-3" /></span>
+          ) : i === done ? (
+            <span className="size-4 animate-spin rounded-full border-2 border-sky-100 border-t-sky-500" />
+          ) : (
+            <span className="size-4 rounded-full border-2" />
+          )}
+          <span className={cn(i > done && "text-muted-foreground")}>{s}</span>
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/* ---------- publish decision card (-> /publish) ---------- */
+
+function PublishCard({
+  run,
+  setRun,
+  cfg,
+  locked,
+  onPublish,
+  onTweak,
+}: {
+  run: string
+  setRun: (r: string) => void
+  cfg: Cfg
+  locked: boolean
+  onPublish: () => void
+  onTweak: () => void
+}) {
+  const [shop, setShop] = useState(true)
+  return (
+    <CardShell>
+      <Card className={cn("gap-3 rounded-2xl py-4", locked && "pointer-events-none opacity-70")}>
+        <CardHeader className="px-4">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Rocket className="size-4 text-primary" /> Ready to publish?
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 px-4 text-sm">
+          <div className="space-y-1.5">
+            <Label className="text-xs">Run for</Label>
+            <ToggleGroup type="single" variant="outline" size="sm" value={run} onValueChange={(v) => v && setRun(v)} className="w-full">
+              {["3", "7", "14"].map((d) => (
+                <ToggleGroupItem key={d} value={d} className="flex-1 data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-primary">{d} days</ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
+          <div className="space-y-2">
+            <Label className="text-xs">Show it in</Label>
+            <div className="flex items-center justify-between"><span className="flex items-center gap-2"><Play className="size-4" /> Playable feed</span><Switch checked disabled aria-label="Playable feed" /></div>
+            <div className="flex items-center justify-between"><span className="flex items-center gap-2"><Store className="size-4" /> My shop page</span><Switch checked={shop} onCheckedChange={setShop} aria-label="My shop page" /></div>
+            <div className="flex items-center justify-between text-muted-foreground"><span className="flex items-center gap-2"><Radio className="size-4" /> Live sessions <Badge variant="outline" className="text-[10px]">Future</Badge></span><Switch disabled aria-label="Live sessions" /></div>
+          </div>
+          {cfg.reward && (
+            <p className="rounded-lg bg-muted px-3 py-2 text-xs">
+              RM{cfg.value} × {cfg.quantity[0]} vouchers, win at {cfg.win[0]}+, 1 per shopper. Max spend{" "}
+              <b>RM{Number(cfg.value) * cfg.quantity[0]}</b>. Simulated.
+            </p>
+          )}
+        </CardContent>
+        {!locked && (
+          <CardFooter className="gap-2 px-4">
+            <Button variant="outline" className="flex-1 rounded-xl" onClick={onTweak}>
+              <Pencil /> Tweak
+            </Button>
+            <Button className="flex-1 rounded-xl" onClick={onPublish}>
+              <Rocket /> Publish
+            </Button>
+          </CardFooter>
+        )}
+      </Card>
+    </CardShell>
+  )
+}
