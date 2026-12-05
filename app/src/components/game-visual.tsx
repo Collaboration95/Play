@@ -7,10 +7,12 @@ export function BottleFill({
   level,
   target = 75,
   size = "md",
+  targetLabel = "750ml",
 }: {
   level: number
   target?: number
   size?: "xs" | "sm" | "md"
+  targetLabel?: string
 }) {
   const h = { xs: 52, sm: 150, md: 250 }[size]
   const w = { xs: 26, sm: 66, md: 110 }[size]
@@ -43,19 +45,29 @@ export function BottleFill({
         )}
         style={{ bottom: `${(target / 100) * h}px` }}
       >
-        750ml
+        {targetLabel}
       </span>}
     </div>
   )
 }
 
-function CapToss() {
+export const CAP_COLOURS = ["Red", "Blue", "Green"] as const
+
+// offset: horizontal shift of the character row in % of its width (play mode moves it).
+export function CapToss({ offset = 0, target }: { offset?: number; target?: number }) {
   const colours = ["bg-red-500", "bg-blue-500", "bg-emerald-500"]
   return (
     <div className="flex w-full flex-col items-center gap-10">
-      <div className="flex w-full justify-around">
+      <div className="flex w-full justify-around" style={offset ? { transform: `translateX(${offset}%)` } : undefined}>
         {colours.map((c, i) => (
-          <div key={c} className={cn("flex flex-col items-center gap-1", i === 1 && "translate-y-3")}>
+          <div
+            key={c}
+            className={cn(
+              "flex flex-col items-center gap-1",
+              i === 1 && "translate-y-3",
+              target === i && "drop-shadow-[0_0_10px_rgba(255,255,255,0.95)]"
+            )}
+          >
             <div className={cn("h-3 w-10 rounded-t-full", c)} />
             <div className="size-12 rounded-full border-2 border-white bg-amber-100" />
             <div className={cn("h-10 w-14 rounded-t-xl border-2 border-white", c)} />
@@ -67,10 +79,24 @@ function CapToss() {
   )
 }
 
-function CaseMatch() {
+// Centre of each case slot in px from the middle of the row (widths 48/64/40, gap 12).
+export const CASE_SLOT_OFFSETS = [-64, 4, 68] as const
+
+// phoneOffset: when set (play mode), the phone slides horizontally (px from centre) instead of bouncing.
+// fit: index of the case that fits (highlighted ring).
+export function CaseMatch({ phoneOffset, fit = 0 }: { phoneOffset?: number; fit?: number }) {
   return (
     <div className="flex w-full flex-col items-center gap-8">
-      <div className="h-28 w-14 animate-bounce rounded-xl border-4 border-white bg-neutral-900 shadow-lg" />
+      {phoneOffset === undefined ? (
+        <div className="h-28 w-14 animate-bounce rounded-xl border-4 border-white bg-neutral-900 shadow-lg" />
+      ) : (
+        <div className="relative h-28 w-full">
+          <div
+            className="absolute top-0 h-28 w-14 -translate-x-1/2 rounded-xl border-4 border-white bg-neutral-900 shadow-lg"
+            style={{ left: `calc(50% + ${phoneOffset}px)` }}
+          />
+        </div>
+      )}
       <div className="flex gap-3">
         {["w-12", "w-16", "w-10"].map((w, i) => (
           <div
@@ -78,7 +104,7 @@ function CaseMatch() {
             className={cn(
               "h-24 rounded-xl border-4 border-dashed border-white bg-white/30",
               w,
-              i === 0 && "ring-4 ring-white/70"
+              i === fit && "ring-4 ring-white/70"
             )}
           />
         ))}

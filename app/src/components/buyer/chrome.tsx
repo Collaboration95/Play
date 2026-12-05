@@ -22,3 +22,14 @@ export function StatusBar({ light = false }: { light?: boolean }) {
     </div>
   )
 }
+
+export function ShopLogo() {
+  return (
+    <div className="flex items-center gap-1.5 text-primary">
+      <span className="flex size-7 items-center justify-center rounded-md bg-primary text-sm font-black text-primary-foreground">
+        S
+      </span>
+      <span className="text-xl font-semibold tracking-tight">Shopee</span>
+    </div>
+  )
+}
