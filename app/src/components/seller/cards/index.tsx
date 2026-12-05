@@ -5,8 +5,12 @@ import type { ChatCard } from "@/lib/contracts/chat-cards"
 import type { Plan } from "../plan"
 import { CustomiseCard } from "./customise"
 import { DecisionCard } from "./decision"
+import { FormCard } from "./form"
+import { McqCard } from "./mcq"
+import { PlanCard } from "./plan-card"
 import { PreviewCard } from "./preview"
 import { ProgressCard } from "./progress"
+import { QuestionnaireCard } from "./questionnaire"
 import { SurveyCard } from "./survey"
 import { TemplatePickerCard } from "./template-picker"
 import type { CardProps } from "./types"
@@ -25,6 +29,14 @@ export function ChatCardView(
       return <CustomiseCard card={card} {...rest} />
     case "decision":
       return <DecisionCard card={card} {...rest} />
+    case "mcq":
+      return <McqCard card={card} {...rest} />
+    case "questionnaire":
+      return <QuestionnaireCard card={card} {...rest} />
+    case "form":
+      return <FormCard card={card} {...rest} />
+    case "plan":
+      return <PlanCard card={card} {...rest} />
     case "progress":
       return <ProgressCard card={card} />
     case "preview":

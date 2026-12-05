@@ -135,6 +135,26 @@ export function StudioThread({ productId, goal }: { productId: string; goal?: st
   }, [messages])
 
   const busy = status === "submitted" || status === "streaming"
+  const engineError = useMemo(() => parseChatError(error), [error])
+
+  // Build-job progress cards are re-emitted with the same cardId (often in later turns): render only the newest
+  // version, in place of the first one.
+  const jobCards = useMemo(() => {
+    const ids = new Set<string>()
+    for (const m of messages)
+      for (const p of m.parts) if (p.type === "data-card" && p.data.kind === "progress" && p.data.jobId) ids.add(p.data.cardId)
+    const latest = new Map<string, ChatCard>()
+    const owner = new Map<string, string>()
+    for (const m of messages) {
+      if (m.role !== "assistant") continue
+      for (const p of m.parts) {
+        if (p.type !== "data-card" || !ids.has(p.data.cardId)) continue
+        if (!owner.has(p.data.cardId)) owner.set(p.data.cardId, m.id)
+        latest.set(p.data.cardId, p.data)
+      }
+    }
+    return { latest, owner }
+  }, [messages])
   const isAnswered = (c: ChatCard) => answers[c.cardId] ?? c.answered
   const blockingCard =
     lastAssistant >= 0
@@ -202,7 +222,7 @@ export function StudioThread({ productId, goal }: { productId: string; goal?: st
             <Sparkles className="size-4" />
           </div>
           <div className="ml-1 min-w-0 flex-1">
-            <p className="text-sm font-semibold">Game Studio AI</p>
+            <p className="text-sm font-semibold">Shopee Play</p>
             <p className="truncate text-xs text-muted-foreground">Seller Centre · {product.productName}</p>
           </div>
           <Button variant="ghost" size="icon" aria-label="More">
@@ -252,6 +272,7 @@ export function StudioThread({ productId, goal }: { productId: string; goal?: st
               createAnotherHref={createAnotherHref}
               onEdit={sendQuick}
               latestPackage={latestPackage}
+              jobCards={jobCards}
             />
           ) : null
         )}
@@ -259,16 +280,18 @@ export function StudioThread({ productId, goal }: { productId: string; goal?: st
         {showTyping && <Typing label={typingLabel} />}
 
         {error && (
-          <Ai className="border-destructive/30">
+          <Ai className="ring-destructive/30">
             <span className="flex items-center gap-1.5 font-medium">
-              <CloudOff className="size-4 text-destructive" /> Connection hiccup
+              <CloudOff className="size-4 text-destructive" />{" "}
+              {engineError?.code === "chat_engine_unreachable" ? "Chat engine unreachable" : "Connection hiccup"}
             </span>
             <span className="mt-1 block text-muted-foreground">
-              I couldn&apos;t reach Game Studio just now. Your plan is safe, let&apos;s try again.
+              {engineError?.error ?? "I couldn't reach Shopee Play just now."}
             </span>
+            <span className="mt-1 block text-xs text-muted-foreground">Your plan is safe. Retry sends your last message again.</span>
             <span className="mt-2 flex gap-2">
               <Button size="sm" className="rounded-full" onClick={retry} disabled={busy}>
-                <RotateCcw /> Try again
+                <RotateCcw /> Retry
               </Button>
               <Button asChild size="sm" variant="outline" className="rounded-full">
                 <Link href="/seller/library">Back to library</Link>
@@ -333,12 +356,12 @@ export function StudioThread({ productId, goal }: { productId: string; goal?: st
           <InputGroup className="h-11 rounded-full">
             <InputGroupInput
               placeholder={
-                blockingCard ? "Answer the card above, or tap a chip" : busy ? "Game Studio AI is replying..." : "Message Game Studio AI..."
+                blockingCard ? "Answer the card above, or tap a chip" : busy ? "Shopee Play is replying..." : "Message Shopee Play..."
               }
               value={input}
               onChange={(e) => setInput(e.target.value)}
               disabled={!!blockingCard}
-              aria-label="Message Game Studio AI"
+              aria-label="Message Shopee Play"
             />
             <InputGroupAddon align="inline-end">
               <InputGroupButton size="icon-xs" variant="ghost" aria-label="Speak" type="button" disabled={composerLocked}>
@@ -375,6 +398,7 @@ function AssistantParts({
   createAnotherHref,
   onEdit,
   latestPackage,
+  jobCards,
 }: {
   message: StudioMessage
   stale: boolean
@@ -388,6 +412,7 @@ function AssistantParts({
   onEdit: (text: string) => void
   /** The newest preview in the whole thread; any other preview renders collapsed. */
   latestPackage?: GamePackage
+  jobCards: { latest: Map<string, ChatCard>; owner: Map<string, string> }
 }) {
   // If the server streams several versions of one card (e.g. progress updates) without a part id,
   // render only the newest version, at the position of the first one.
@@ -415,7 +440,10 @@ function AssistantParts({
             const id = p.data.cardId
             if (seen.has(id)) return null
             seen.add(id)
-            const card = (parts[lastIdxOfCard.get(id)!] as Extract<Part, { type: "data-card" }>).data
+            const owner = jobCards.owner.get(id)
+            if (owner && owner !== message.id) return null
+            const card =
+              jobCards.latest.get(id) ?? (parts[lastIdxOfCard.get(id)!] as Extract<Part, { type: "data-card" }>).data
             return (
               <ChatCardView
                 key={`card-${id}`}
@@ -455,6 +483,24 @@ function AssistantParts({
       })}
     </>
   )
+}
+
+/** POST /api/seller/chat errors carry a JSON body, e.g. 503 {error, code:'chat_engine_unreachable', retryable}. */
+function parseChatError(error: Error | undefined): { error?: string; code?: string; retryable?: boolean } | undefined {
+  if (!error) return undefined
+  const raw = (error as Error & { responseBody?: string }).responseBody ?? error.message
+  try {
+    const j = JSON.parse(raw) as unknown
+    if (j && typeof j === "object") {
+      const o = j as Record<string, unknown>
+      return {
+        error: typeof o.error === "string" ? o.error : undefined,
+        code: typeof o.code === "string" ? o.code : undefined,
+        retryable: typeof o.retryable === "boolean" ? o.retryable : undefined,
+      }
+    }
+  } catch {}
+  return undefined
 }
 
 function textOf(m: StudioMessage) {
