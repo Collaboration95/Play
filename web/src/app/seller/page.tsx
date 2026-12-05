@@ -10,13 +10,9 @@ import {
   Mic,
   MoreHorizontal,
   Pencil,
-  Radio,
   Rocket,
   SendHorizontal,
   Sparkles,
-  Store,
-  Ticket,
-  Play,
 } from "lucide-react"
 
 import { BottleFill, GameStage, GameVisual } from "@/components/game-visual"
@@ -28,10 +24,6 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Slider } from "@/components/ui/slider"
-import { Switch } from "@/components/ui/switch"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { formatPrice, products, templates, type TemplateId } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
@@ -77,7 +69,6 @@ function Studio() {
   const [answers, setAnswers] = useState<string[]>(initial > 0 ? ["Show off a feature", "New shoppers"] : [])
   const [template, setTemplate] = useState<TemplateId>("perfect-fill")
   const [cfg, setCfg] = useState({ duration: "20", difficulty: "easy", reward: true, value: "5", quantity: [100], win: [70] })
-  const [run, setRun] = useState("7")
   const scroller = useRef<HTMLDivElement>(null)
   const product = products[0]
 
@@ -162,7 +153,7 @@ function Studio() {
         {stage >= 2 && (
           <>
             <Me>Let&apos;s go with {templates.find((t) => t.id === template)!.name}</Me>
-            <Ai>Great pick. I&apos;ve pre-filled the setup. Change anything, then I&apos;ll build it.</Ai>
+            <Ai>Here&apos;s my plan. Tap a chip or just tell me what to change.</Ai>
             <SetupCard cfg={cfg} setCfg={setCfg} locked={stage > 2} onGenerate={() => setStage(3)} />
           </>
         )}
@@ -187,8 +178,6 @@ function Studio() {
           <>
             <PlayablePreview duration={Number(cfg.duration)} className="ml-10 h-[300px]" />
             <PublishCard
-              run={run}
-              setRun={setRun}
               cfg={cfg}
               locked={stage > 4}
               onPublish={() => setStage(5)}
@@ -202,7 +191,7 @@ function Studio() {
             <Me>Publish it</Me>
             <Ai>
               <span className="block">
-                🎉 <b>Perfect Fill</b> is live in the playable feed for {run} days.
+                🎉 <b>Perfect Fill</b> is live in the playable feed.
               </span>
               <span className="mt-2 flex gap-2">
                 <Button asChild size="sm" className="rounded-full">
@@ -443,63 +432,42 @@ function SetupCard({
   locked: boolean
   onGenerate: () => void
 }) {
-  const toggle = "flex-1 data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-primary"
+  // The agent decides the setup; the seller only confirms or taps a chip to cycle it.
+  const cycle = <T,>(list: T[], v: T) => list[(list.indexOf(v) + 1) % list.length]
+  const chips = [
+    { k: "Length", v: `${cfg.duration}s`, on: () => setCfg({ ...cfg, duration: cycle(["15", "20", "30"], cfg.duration) }) },
+    { k: "Difficulty", v: cfg.difficulty, on: () => setCfg({ ...cfg, difficulty: cycle(["easy", "medium", "hard"], cfg.difficulty) }) },
+    {
+      k: "Reward",
+      v: cfg.reward ? `RM${cfg.value} × ${cfg.quantity[0]}` : "None",
+      on: () => setCfg({ ...cfg, reward: !cfg.reward }),
+    },
+  ]
   return (
     <CardShell>
-      <Card className={cn("gap-4 rounded-2xl py-4", locked && "pointer-events-none opacity-70")}>
-        <CardHeader className="px-4">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Pencil className="size-4 text-primary" /> Game setup
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4 px-4">
-          <div className="space-y-1.5">
-            <Label className="text-xs">Duration</Label>
-            <ToggleGroup type="single" variant="outline" size="sm" value={cfg.duration} onValueChange={(v) => v && setCfg({ ...cfg, duration: v })} className="w-full">
-              {["15", "20", "30"].map((d) => (
-                <ToggleGroupItem key={d} value={d} className={toggle}>{d}s</ToggleGroupItem>
-              ))}
-            </ToggleGroup>
+      <Card className={cn("gap-3 rounded-2xl py-4", locked && "pointer-events-none opacity-70")}>
+        <CardContent className="space-y-3 px-4">
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <Sparkles className="size-4 text-primary" /> My plan
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            {chips.map((c) => (
+              <button key={c.k} onClick={c.on} className="rounded-xl border bg-accent/40 px-2 py-2 text-left">
+                <span className="block text-[10px] text-muted-foreground">{c.k}</span>
+                <span className="block text-sm font-semibold capitalize">{c.v}</span>
+              </button>
+            ))}
           </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Difficulty</Label>
-            <ToggleGroup type="single" variant="outline" size="sm" value={cfg.difficulty} onValueChange={(v) => v && setCfg({ ...cfg, difficulty: v })} className="w-full">
-              {["easy", "medium", "hard"].map((d) => (
-                <ToggleGroupItem key={d} value={d} className={cn(toggle, "capitalize")}>{d}</ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </div>
-          <div className="space-y-3 rounded-xl bg-accent/50 p-3">
-            <div className="flex items-center justify-between">
-              <Label className="flex items-center gap-1.5"><Ticket className="size-4 text-primary" /> Voucher reward</Label>
-              <Switch checked={cfg.reward} onCheckedChange={(reward) => setCfg({ ...cfg, reward })} aria-label="Voucher reward" />
-            </div>
-            {cfg.reward && (
-              <>
-                <div className="flex items-center gap-2">
-                  <Select value={cfg.value} onValueChange={(value) => setCfg({ ...cfg, value })}>
-                    <SelectTrigger size="sm" className="w-28 bg-background"><SelectValue /></SelectTrigger>
-                    <SelectContent>{["3", "5", "10"].map((v) => <SelectItem key={v} value={v}>RM{v} off</SelectItem>)}</SelectContent>
-                  </Select>
-                  <span className="text-xs text-muted-foreground">× {cfg.quantity[0]} =</span>
-                  <span className="ml-auto text-sm font-bold text-primary">RM{Number(cfg.value) * cfg.quantity[0]} max</span>
-                </div>
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs"><span>Quantity</span><span className="font-semibold">{cfg.quantity[0]}</span></div>
-                  <Slider value={cfg.quantity} onValueChange={(quantity) => setCfg({ ...cfg, quantity })} min={10} max={500} step={10} />
-                </div>
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs"><span>Win at score</span><span className="font-semibold">{cfg.win[0]}+</span></div>
-                  <Slider value={cfg.win} onValueChange={(win) => setCfg({ ...cfg, win })} min={0} max={100} step={5} />
-                </div>
-              </>
-            )}
-          </div>
+          {cfg.reward && (
+            <p className="text-xs text-muted-foreground">
+              Score {cfg.win[0]}+ wins. Max spend RM{Number(cfg.value) * cfg.quantity[0]}. Simulated voucher.
+            </p>
+          )}
         </CardContent>
         {!locked && (
           <CardFooter className="px-4">
             <Button className="h-11 w-full rounded-xl" onClick={onGenerate}>
-              <Sparkles /> Build my game
+              <Sparkles /> Build it
             </Button>
           </CardFooter>
         )}
@@ -538,53 +506,30 @@ function GeneratingCard() {
   )
 }
 
-/* ---------- publish decision card (-> /publish) ---------- */
+/* ---------- publish card (-> /publish: sessionId + packageId only) ---------- */
 
 function PublishCard({
-  run,
-  setRun,
   cfg,
   locked,
   onPublish,
   onTweak,
 }: {
-  run: string
-  setRun: (r: string) => void
   cfg: Cfg
   locked: boolean
   onPublish: () => void
   onTweak: () => void
 }) {
-  const [shop, setShop] = useState(true)
   return (
     <CardShell>
       <Card className={cn("gap-3 rounded-2xl py-4", locked && "pointer-events-none opacity-70")}>
-        <CardHeader className="px-4">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Rocket className="size-4 text-primary" /> Ready to publish?
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3 px-4 text-sm">
-          <div className="space-y-1.5">
-            <Label className="text-xs">Run for</Label>
-            <ToggleGroup type="single" variant="outline" size="sm" value={run} onValueChange={(v) => v && setRun(v)} className="w-full">
-              {["3", "7", "14"].map((d) => (
-                <ToggleGroupItem key={d} value={d} className="flex-1 data-[state=on]:border-primary data-[state=on]:bg-accent data-[state=on]:text-primary">{d} days</ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </div>
-          <div className="space-y-2">
-            <Label className="text-xs">Show it in</Label>
-            <div className="flex items-center justify-between"><span className="flex items-center gap-2"><Play className="size-4" /> Playable feed</span><Switch checked disabled aria-label="Playable feed" /></div>
-            <div className="flex items-center justify-between"><span className="flex items-center gap-2"><Store className="size-4" /> My shop page</span><Switch checked={shop} onCheckedChange={setShop} aria-label="My shop page" /></div>
-            <div className="flex items-center justify-between text-muted-foreground"><span className="flex items-center gap-2"><Radio className="size-4" /> Live sessions <Badge variant="outline" className="text-[10px]">Future</Badge></span><Switch disabled aria-label="Live sessions" /></div>
-          </div>
-          {cfg.reward && (
-            <p className="rounded-lg bg-muted px-3 py-2 text-xs">
-              RM{cfg.value} × {cfg.quantity[0]} vouchers, win at {cfg.win[0]}+, 1 per shopper. Max spend{" "}
-              <b>RM{Number(cfg.value) * cfg.quantity[0]}</b>. Simulated.
-            </p>
-          )}
+        <CardContent className="space-y-1 px-4 text-sm">
+          <p className="flex items-center gap-2 font-semibold">
+            <Rocket className="size-4 text-primary" /> Publish to the playable feed?
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {cfg.duration}s · {cfg.difficulty}
+            {cfg.reward ? ` · RM${cfg.value} × ${cfg.quantity[0]} vouchers (simulated)` : " · no reward"}
+          </p>
         </CardContent>
         {!locked && (
           <CardFooter className="gap-2 px-4">
