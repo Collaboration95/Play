@@ -1,0 +1,10 @@
+{
+  "slug": "sponge-scrub",
+  "productId": "sponge-green",
+  "title": "Sponge Scrub",
+  "howTo": "Rub the grease off before the pans slide away!",
+  "mechanic": "rub",
+  "target": 350,
+  "music": "bouncy",
+  "order": 3
+}

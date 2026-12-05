@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#141414">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Play">
+<link rel="manifest" href="/shop.webmanifest">
+<link rel="apple-touch-icon" href="/img/icon-shop-180.png">
+<link rel="icon" href="/img/icon-shop-512.png">
+<title>Play</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@500;600&family=Baloo+2:wght@700;800&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="/shop.css">
+</head>
+<body class="shop">
+<div class="frame" id="app">
+  <main class="stage">
+    <!-- 1. HOME -->
+    <section class="screen" id="s-home">
+      <header class="bar">
+        <span class="wordmark">Play</span>
+        <label class="search grow">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input id="q" type="search" placeholder="Search Play" autocomplete="off">
+        </label>
+        <button class="icon-btn bag" data-cart aria-label="Cart"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg><i class="badge" hidden></i></button>
+      </header>
+      <div class="screen-body">
+        <a class="play-card card raised" href="#play">
+          <div class="grow">
+            <div class="label">Play</div>
+            <div class="pc-title">Play a product. Win its voucher.</div>
+          </div>
+          <span class="pc-go"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></span>
+        </a>
+        <div class="label section">For you</div>
+        <div class="grid" id="grid"></div>
+        <p class="empty-q muted" id="empty-q" hidden>Nothing matches that.</p>
+      </div>
+    </section>
+
+    <!-- 2. PLAY -->
+    <section class="screen dark" id="s-play" hidden>
+      <div class="feed" id="feed"></div>
+      <button class="new-pill" id="new-pill" hidden>New game ↑</button>
+      <div class="ec" id="endcard" hidden></div>
+    </section>
+
+    <!-- 3. PRODUCT -->
+    <section class="screen" id="s-product" hidden>
+      <header class="bar">
+        <button class="icon-btn" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <span class="grow"></span>
+        <button class="icon-btn bag" data-cart aria-label="Cart"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg><i class="badge" hidden></i></button>
+      </header>
+      <div class="screen-body" id="pp"></div>
+      <footer class="pp-bar"><button class="btn btn-primary btn-block" id="pp-add">Add to cart</button></footer>
+    </section>
+  </main>
+
+  <nav class="tabbar" id="tabbar">
+    <a href="#" class="tab-home" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 10.5L12 4l8 6.5V20h-5.5v-5.5h-5V20H4z"/></svg><span>Home</span></a>
+    <a href="#play" class="tab-play" data-tab="play"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><span>Play</span></a>
+  </nav>
+
+  <div class="scrim" id="scrim" hidden></div>
+  <div class="sheet cart-sheet" id="cart" hidden></div>
+  <div class="toast" id="toast"></div>
+</div>
+<script src="/shop.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+{ "name": "Seller Studio", "short_name": "Studio", "start_url": "/studio", "scope": "/studio", "display": "standalone", "background_color": "#0d0d0f", "theme_color": "#0d0d0f",
+  "icons": [{ "src": "/img/icon-studio-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "/img/icon-studio-180.png", "sizes": "180x180", "type": "image/png" }] }

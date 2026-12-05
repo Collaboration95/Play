@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seller Centre · Create a Game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/common.css">
+<link rel="stylesheet" href="/seller.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">S</span><span class="brand-name">Seller Centre</span><span class="role-pill seller">Seller</span></div>
+  <div class="shop" id="shop-name">Your shop</div>
+  <a class="to-shop" href="/#play" target="_blank">Open shopper app ↗</a>
+</header>
+
+<main class="wrap">
+  <section class="col left">
+    <div class="step" id="step1">
+      <div class="step-h"><span class="num">1</span>Pick a product</div>
+      <div class="picker" id="picker"></div>
+      <div class="listing" id="listing"></div>
+    </div>
+
+    <div class="step" id="step2">
+      <div class="step-h"><span class="num">2</span>Describe your game</div>
+      <textarea id="prompt" rows="3" placeholder="e.g. People in coloured shirts walk by. Throw the matching cap onto their heads."></textarea>
+      <div class="ideas" id="ideas"></div>
+      <button class="btn btn-primary big" id="create">✨ Create game</button>
+      <ol class="log" id="log" hidden></ol>
+    </div>
+  </section>
+
+  <section class="col right">
+    <div class="step" id="step3">
+      <div class="step-h"><span class="num">3</span>Play it, tweak it, publish it</div>
+      <div class="stage">
+        <div class="phone"><div class="notch"></div>
+          <div class="screen" id="screen">
+            <div class="empty-prev" id="empty-prev"><div class="ep-ic">🎮</div><b>Your game appears here</b><span>Pick a product, describe a game, press Create.</span></div>
+          </div>
+        </div>
+        <div class="side">
+          <div class="tweak" id="tweak-box">
+            <label for="tweak">Change something</label>
+            <div class="tw-row"><input id="tweak" placeholder="e.g. make it faster" disabled><button class="btn btn-ghost" id="apply" disabled>Apply</button></div>
+            <div class="tw-chips"><button data-tw="Make it faster and harder in the last 5 seconds">Faster</button><button data-tw="Make the characters bigger and sillier">Sillier</button><button data-tw="Make it easier for first-timers">Easier</button></div>
+          </div>
+          <button class="btn publish" id="publish" disabled>🚀 Publish to feed</button>
+          <div class="live" id="live" hidden></div>
+          <div class="activity" id="activity"><div class="act-h">Live plays</div><div id="act-list"><div class="act-empty">Plays from shoppers show up here.</div></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="/seller.js" type="module"></script>
+</body>
+</html>
