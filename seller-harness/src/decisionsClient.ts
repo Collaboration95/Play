@@ -8,7 +8,7 @@ const questions = [
   { name: 'fits_template', type: 'predicate', instructions: 'Can this goal and product support a 15–30 second one-finger mini-game?' },
   { name: 'needs_clarification', type: 'predicate', instructions: 'Is the current seller goal too vague to configure without one follow-up?' },
   { name: 'game_template', type: 'choice', instructions: 'For edits retain the current template unless the seller requests a different mechanic. For new games choose the mechanic that demonstrates the product.',
-    choices: choices({ 'perfect-fill': 'Tap to stop at a fill line for containers or drinks.', 'cap-toss': 'Tap to throw wearables to a moving character.', 'case-match': 'Tap the compatible accessory before it drops.', other: 'None fits.' }) },
+    choices: choices({ 'perfect-fill': 'Tap to stop at a fill line for bottles, containers or drinks.', 'cap-toss': 'Tap to throw caps, hats or wearables onto a moving character.', 'case-match': 'Tap the compatible phone case or fitted accessory before it drops.', other: 'None fits.' }) },
   { name: 'difficulty', type: 'choice', instructions: 'Keep the current difficulty unless the seller changes it. Select a suitable difficulty for new games.', choices: choices({ easy: 'Forgiving', medium: 'Moderate', hard: 'Challenging' }) },
   { name: 'duration_seconds', type: 'choice', instructions: 'Keep the current length unless the seller requests another. Select a suitable length for new games.', choices: choices({ '15': '15 seconds', '20': '20 seconds', '30': '30 seconds' }) },
 ]
@@ -22,18 +22,21 @@ export function interpretAnswers(answers: Answer[]): DecisionTrace {
     if (a?.type !== 'predicate' || typeof a.probability !== 'number' || !(a.probability >= 0 && a.probability <= 1)) return null
     return a.probability >= 0.5
   }
-  function choice<T extends string>(name: string, allowed: readonly T[]) {
+  function choice<T extends string>(name: string, allowed: readonly T[], minConfidence = 0.65) {
     const a = byName.get(name)
-    return a?.type === 'choice' && typeof a.confidence === 'number' && a.confidence >= 0.65 &&
+    return a?.type === 'choice' && typeof a.confidence === 'number' && a.confidence >= minConfidence &&
       a.confidence <= 1 && allowed.includes(a.choice as T) ? a.choice as T : null
   }
-  const gameTemplate = choice('game_template', templates)
-  const difficulty = choice('difficulty', ['easy', 'medium', 'hard'] as const)
-  const length = choice('duration_seconds', ['15', '20', '30'])
+  const gameTemplate = choice('game_template', templates, 0.65)
+  // Difficulty and duration are seller-editable defaults on Screen 3, so accept calibrated top choices.
+  const difficulty = choice('difficulty', ['easy', 'medium', 'hard'] as const, 0) ?? 'easy'
+  const length = choice('duration_seconds', ['15', '20', '30'], 0) ?? '20'
   const safe = predicate('policy_safe'), fits = predicate('fits_template'), clarify = predicate('needs_clarification')
-  const manual = !gameTemplate || !difficulty || !length || [safe, fits, clarify].includes(null) ||
-    answers.some(a => a.type === 'refusal' || a.choice === 'other' || (a.confidence !== undefined && a.confidence < 0.65))
-  return { answers, gameTemplate, difficulty, durationSeconds: length ? Number(length) : null,
+  const templateAnswer = byName.get('game_template')
+  const manual = !gameTemplate || [safe, fits, clarify].includes(null) ||
+    answers.some(a => a.type === 'refusal') || templateAnswer?.choice === 'other' ||
+    (templateAnswer?.confidence !== undefined && templateAnswer.confidence < 0.65)
+  return { answers, gameTemplate, difficulty, durationSeconds: Number(length),
     policySafe: safe === true, fitsTemplate: fits === true, needsClarification: clarify !== false, requiresManualTemplatePick: manual }
 }
 

@@ -235,3 +235,30 @@ test('studio testing UI routes serve HTML, CSS, and JS assets', async t => {
     assert.match(await res.text(), new RegExp(marker))
   }
 })
+
+test('interpretAnswers accepts calibrated low-confidence defaults while keeping game_template fail-closed', () => {
+  const predicates: Answer[] = [
+    { type: 'predicate', name: 'policy_safe', probability: 1 },
+    { type: 'predicate', name: 'fits_template', probability: 0.91 },
+    { type: 'predicate', name: 'needs_clarification', probability: 0.06 },
+  ]
+  const trace = interpretAnswers([
+    ...predicates,
+    { type: 'choice', name: 'game_template', choice: 'perfect-fill', confidence: 0.77 },
+    { type: 'choice', name: 'difficulty', choice: 'easy', confidence: 0.58 },
+    { type: 'choice', name: 'duration_seconds', choice: '30', confidence: 0.53 },
+  ])
+  assert.equal(trace.gameTemplate, 'perfect-fill')
+  assert.equal(trace.difficulty, 'easy')
+  assert.equal(trace.durationSeconds, 30)
+  assert.equal(trace.requiresManualTemplatePick, false)
+
+  const lowTemplate = interpretAnswers([
+    ...predicates,
+    { type: 'choice', name: 'game_template', choice: 'perfect-fill', confidence: 0.64 },
+    { type: 'choice', name: 'difficulty', choice: 'easy', confidence: 0.9 },
+    { type: 'choice', name: 'duration_seconds', choice: '20', confidence: 0.9 },
+  ])
+  assert.equal(lowTemplate.gameTemplate, null)
+  assert.equal(lowTemplate.requiresManualTemplatePick, true)
+})

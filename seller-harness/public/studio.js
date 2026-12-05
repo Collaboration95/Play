@@ -456,7 +456,8 @@ function renderDecisions() {
   status.textContent = trace.policySafe ? 'SAFE · ' + (trace.gameTemplate || 'MANUAL PICK') : 'POLICY BLOCKED'
   const rows = trace.answers.map(a => {
     const val = a.type === 'predicate' ? `p=${Number(a.probability ?? 0).toFixed(2)}` : a.type === 'choice' ? `${a.choice} (c=${Number(a.confidence ?? 0).toFixed(2)})` : 'REFUSAL'
-    const good = a.type === 'predicate' ? (a.name === 'needs_clarification' ? (a.probability ?? 1) < 0.5 : (a.probability ?? 0) >= 0.5) : a.type === 'choice' && a.choice !== 'other' && (a.confidence ?? 0) >= 0.65
+    const minConf = a.name === 'game_template' ? 0.65 : 0
+    const good = a.type === 'predicate' ? (a.name === 'needs_clarification' ? (a.probability ?? 1) < 0.5 : (a.probability ?? 0) >= 0.5) : a.type === 'choice' && a.choice !== 'other' && (a.confidence ?? 0) >= minConf
     return `<tr><td>${esc(a.name)}</td><td>${esc(a.type)}</td><td class="${good ? 'dec-pass' : 'dec-fail'}">${esc(val)}</td></tr>`
   }).join('')
   panel.innerHTML = `<table class="dec-table"><thead><tr><th>Question</th><th>Type</th><th>Outcome</th></tr></thead><tbody>${rows}</tbody></table>
