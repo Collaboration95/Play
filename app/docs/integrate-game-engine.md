@@ -153,3 +153,14 @@ Then open `http://localhost:3000/games?start=pkg-seed-bottle`.
       (`replay_mismatch`).
 - [ ] `get_results` shows plays, wins and vouchers for the published package.
 - [ ] Touch and mouse at 390x844, 60 fps, no network calls from the module.
+
+## Coming from feat/playables (notes for Guru)
+
+`origin/feat/playables` @ 2ab73bd and this game MCP differ in four places. An adapter is in progress (GAME_ENGINE=playables, see `docs/playables.md` once merged); until then:
+
+| feat/playables | App game layer | Handling |
+| --- | --- | --- |
+| Classic scripts `PG.start({meta, init, update, draw, onDown...})` after `sdk/pg.js`, host via `parent.postMessage({source:'pg', ...})` | ESM `GameModule.mount(el, emit)` (`docs/game-modules.md`) | PG iframe adapter in GameHost maps `pg` messages to the v:1 game events; your game format stays as is |
+| Score ~100-800 vs `meta.target`, no replay | Score 0-100, server replay via `replay()` | `GamePlan.target` carries score units; pg wins are `score >= target` with sanity caps; replay is the open gap |
+| `products.json`: id, title, shop, price, sold, color, accent, logoText, variants[{name,color}], photo, blurb | `ProductContext` (`contracts/seller-context.ts`) | Optional `shop`, `color`, `accent`, `logoText`, `colorVariants`, `photo`, `blurb` added; read with `get_game_plan` |
+| `POST /api/generate` (product + free-text prompt) -> `GET /api/jobs/:id` | `wait_for_game_plan` -> `update_build_progress` -> `register_game` -> `set_preview(jobId)` | `GamePlan.sellerPrompt`, `mechanic`, `music`, `design.*` carry your generator inputs; a bridge polls your server and calls these tools |

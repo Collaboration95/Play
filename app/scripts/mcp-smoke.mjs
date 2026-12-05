@@ -131,7 +131,7 @@ await smoke('chat', [
   },
   async (c) => {
     const r = await c.getPrompt({ name: 'integrate-chat-engine' })
-    check('prompt integrate-chat-engine', (r.messages[0]?.content?.text ?? '').includes('Runtime loop'))
+    check('prompt integrate-chat-engine', (r.messages[0]?.content?.text ?? '').includes('submit_game_plan'))
   },
 ])
 
