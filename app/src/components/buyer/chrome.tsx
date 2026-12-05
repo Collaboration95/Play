@@ -1,3 +1,4 @@
+import { DEMO_BUYER_NAME } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
 export function StatusBar({ light = false }: { light?: boolean }) {
@@ -30,6 +31,7 @@ export function ShopLogo() {
         S
       </span>
       <span className="text-xl font-semibold tracking-tight">Shopee</span>
+      <span className="ml-1 text-sm font-medium text-muted-foreground">Hi, {DEMO_BUYER_NAME}</span>
     </div>
   )
 }

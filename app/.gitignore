@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local SQLite database (DATABASE_URL defaults to data/shopee-play.db)
+data/*.db*
