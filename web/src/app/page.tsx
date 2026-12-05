@@ -12,7 +12,7 @@ import {
 
 const screens = [
   {
-    href: "/seller",
+    href: "/seller-centre",
     title: "Seller Game Studio",
     description:
       "Pick a product, describe the goal, let AI pick and configure a mini-game, then preview and publish.",

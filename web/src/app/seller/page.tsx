@@ -98,7 +98,7 @@ export default function SellerStudioPage() {
 
   return (
     <PhoneFrame>
-      <StudioHeader backHref={step === 0 ? "/" : undefined} onBack={back} />
+      <StudioHeader backHref={step === 0 ? "/seller/library" : undefined} onBack={back} />
       <Stepper steps={STEPS} current={step} />
 
       <main className="no-scrollbar flex-1 overflow-y-auto px-4 pb-4">
