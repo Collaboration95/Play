@@ -21,6 +21,8 @@ import { ChatCardView } from "./cards"
 import { PreviewCard } from "./cards/preview"
 import { PublishedCard } from "./cards/published"
 import { Ai, Appear, Me, Typing } from "./chat-primitives"
+import { DecisionTraceStrip } from "./decision-trace"
+import { EngineBadge } from "./engine-badge"
 import { planFromDraft } from "./plan"
 
 export type StudioMessage = UIMessage<unknown, StudioDataParts>
@@ -161,6 +163,14 @@ export function StudioThread({ productId, goal }: { productId: string; goal?: st
       ? dedupeCards(messages[lastAssistant].parts).find((c) => c.required && !isAnswered(c))
       : undefined
   const composerLocked = busy || !!blockingCard
+  // The engine's "Quick replies" (non-blocking single-pick mcq) render as chips above the composer, not as a card.
+  const quickReplies =
+    lastAssistant >= 0
+      ? dedupeCards(messages[lastAssistant].parts).find(
+          (c): c is Extract<ChatCard, { kind: "mcq" }> => isQuickReplies(c) && !isAnswered(c)
+        )
+      : undefined
+  const trace = latestDraft?.draft?.decisionTrace
 
   const answerCard = (answer: CardAnswer, label: string) => {
     if (busy) return
@@ -223,13 +233,17 @@ export function StudioThread({ productId, goal }: { productId: string; goal?: st
           </div>
           <div className="ml-1 min-w-0 flex-1">
             <p className="text-sm font-semibold">Shopee Play</p>
-            <p className="truncate text-xs text-muted-foreground">Seller Centre · {product.productName}</p>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="truncate">Seller Centre · {product.productName}</span>
+              <EngineBadge />
+            </p>
           </div>
           <Button variant="ghost" size="icon" aria-label="More">
             <MoreHorizontal className="size-5" />
           </Button>
         </div>
       </header>
+      {trace && trace.answers.length > 0 && <DecisionTraceStrip trace={trace} />}
 
       <div className="relative flex min-h-0 flex-1 flex-col">
       <div
@@ -332,6 +346,19 @@ export function StudioThread({ productId, goal }: { productId: string; goal?: st
                 <Link href="/seller/library">Back to library</Link>
               </Button>
             </>
+          ) : quickReplies ? (
+            quickReplies.options.map((o) => (
+              <Button
+                key={o.value}
+                size="sm"
+                variant="secondary"
+                className="shrink-0 rounded-full bg-accent text-xs text-primary active:scale-95"
+                disabled={busy}
+                onClick={() => answerCard({ cardId: quickReplies.cardId, kind: "mcq", values: [o.value] }, o.label)}
+              >
+                {o.label}
+              </Button>
+            ))
           ) : (
             suggestions.map((s) => (
               <Button
@@ -444,6 +471,7 @@ function AssistantParts({
             if (owner && owner !== message.id) return null
             const card =
               jobCards.latest.get(id) ?? (parts[lastIdxOfCard.get(id)!] as Extract<Part, { type: "data-card" }>).data
+            if (isQuickReplies(card)) return null // shown as composer chips
             return (
               <ChatCardView
                 key={`card-${id}`}
@@ -515,6 +543,10 @@ function hasVisibleParts(m: StudioMessage) {
       p.type === "data-preview" ||
       p.type === "data-published"
   )
+}
+
+function isQuickReplies(c: ChatCard): boolean {
+  return c.kind === "mcq" && !c.required && c.mode === "single" && !c.allowOther && c.title === "Quick replies"
 }
 
 function dedupeCards(parts: Part[]): ChatCard[] {

@@ -55,7 +55,7 @@ export default function SellerCentrePage() {
         </div>
         <div className="mt-4 flex items-center gap-3">
           <Avatar className="size-11 border-2 border-white/30">
-            <AvatarFallback className="bg-sky-600 font-bold text-white">HH</AvatarFallback>
+            <AvatarFallback className="bg-sky-600 font-bold text-white">MB</AvatarFallback>
           </Avatar>
           <div>
             <p className="font-semibold">Mei&apos;s Bottle Co.</p>
