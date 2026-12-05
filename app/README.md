@@ -47,8 +47,8 @@ Read from `.env.local` (see `.env.example`). Nothing else is read from the envir
 
 | Flag | Values | Default | Effect |
 | --- | --- | --- | --- |
-| `CHAT_ENGINE` | `mock`, `mcp`, `harness` | `mock` | Seller chat engine for new studio sessions. `mcp`: external engine via `/api/mcp/chat`, falls back to mock if no engine polled in the last 30 s. `harness`: in-process bridge to Raqmi's seller harness at `HARNESS_URL`, falls back to mock if `/health` fails. |
-| `HARNESS_URL` | URL | `http://localhost:3001` | Seller harness base URL (only with `CHAT_ENGINE=harness`). |
+| `CHAT_ENGINE` | `harness`, `mock`, `mcp` | `harness` | Seller chat engine for new studio sessions. `harness`: in-process bridge to Raqmi's seller harness at `HARNESS_URL`, falls back to mock if `/health` fails. `mock`: built-in engine only. `mcp`: external engine via `/api/mcp/chat`, falls back to mock if no engine polled in the last 30 s. |
+| `HARNESS_URL` | URL | `http://localhost:3001` | Seller harness base URL (used when `CHAT_ENGINE` is `harness` or unset). |
 | `GAME_ENGINE` | `mock`, `mcp` | `mock` | Reported by `/api/demo/status`. Module resolution does not depend on it: a template registered over the game MCP always replaces the built-in mock for that template id. |
 | `MCP_TOKEN` | string | unset | If set, `/api/mcp/chat` and `/api/mcp/game` require `Authorization: Bearer <token>`. Unset = open (localhost demo). The MCP scripts send it as the bearer. |
 
@@ -59,7 +59,7 @@ Read from `.env.local` (see `.env.example`). Nothing else is read from the envir
 | Command | What it checks |
 | --- | --- |
 | `node scripts/smoke-api.mjs [baseUrl]` | HTTP API end to end with the mock chat engine: studio turns, publish, feed, play, verdict, voucher, tries, 409 `no_tries_left`, consolation |
-| `node scripts/smoke-harness.mjs [baseUrl]` | Same flow through the harness bridge (needs the harness and `CHAT_ENGINE=harness`) |
+| `node scripts/smoke-harness.mjs [baseUrl]` | Same flow through the harness bridge (needs the harness running on `HARNESS_URL`) |
 | `node scripts/mcp-smoke.mjs [baseUrl]` | Lists tools, resources and prompts on both MCP servers and calls a few |
 | `node scripts/register-sample-game.mjs [baseUrl]` | Registers `perfect-fill@0.2.0` over the game MCP, validates, simulates a win and a rejected cheat |
 | `node scripts/test-replay.mjs` | Determinism of the reference module's `replay()` (no server needed) |
@@ -85,6 +85,6 @@ Read from `.env.local` (see `.env.example`). Nothing else is read from the envir
 | Server verdicts (single-use plays, expiry, too fast, replay check, budgets, tries) | Real logic, in-memory |
 | State (products, sessions, packages, plays, vouchers) | In-memory, lost on restart; Reset demo re-seeds |
 | Products and the three seed games | Sample data (`src/lib/mock-data.ts`, `src/lib/server/fixtures.ts`) |
-| Seller chat | Mock engine by default; real via MCP (Raqmi) or `CHAT_ENGINE=harness` |
+| Seller chat | Raqmi's seller harness by default; built-in mock when the harness is down or `CHAT_ENGINE=mock` |
 | Games | Built-in mock modules for `perfect-fill`, `cap-toss`, `case-match`; `perfect-fill@0.2.0` is a real external module once registered |
 | Vouchers, payments, storefront | Simulated (`simulated: true`), no commerce integration |

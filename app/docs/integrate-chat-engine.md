@@ -38,18 +38,18 @@ Use a local MCP client (TypeScript SDK). Do not use OpenAI's hosted MCP tool: it
 ## 5. Swap mock for real
 | Env | Effect |
 | --- | --- |
-| `CHAT_ENGINE=mock` (default) | built-in scripted engine |
+| `CHAT_ENGINE` unset or `harness` (default) + `HARNESS_URL` | app drives your existing HTTP harness directly (no MCP needed); falls back to mock if `/health` fails |
+| `CHAT_ENGINE=mock` | built-in scripted engine only |
 | `CHAT_ENGINE=mcp` | your MCP engine; falls back to mock if it hasn't polled in 30 s |
-| `CHAT_ENGINE=harness` + `HARNESS_URL` | app drives your existing HTTP harness directly (no MCP needed) |
 | `MCP_TOKEN` | if set, send `Authorization: Bearer <token>` |
 
 ## 6. Test
 ```bash
 node scripts/mcp-smoke.mjs http://localhost:3000       # MCP surface
-node scripts/smoke-api.mjs http://localhost:3000       # full loop on mock
-CHAT_ENGINE=harness npm run dev; node scripts/smoke-harness.mjs http://localhost:3000
+node scripts/smoke-api.mjs http://localhost:3000       # full loop (harness if running, else mock fallback)
+npm run dev; node scripts/smoke-harness.mjs http://localhost:3000   # needs the harness on HARNESS_URL
 ```
-`GET /api/demo/status` shows which engine is live.
+`GET /api/demo/status` shows the configured engine (`chatEngine`), the one a new session gets (`activeChatEngine`) and `chatFallback`.
 
 ## Definition of done
 - [ ] With `CHAT_ENGINE=mcp`, a seller goes start, template, customise, Build it, preview, publish in `/seller/studio` with your engine only.

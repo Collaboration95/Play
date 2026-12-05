@@ -96,7 +96,8 @@ Closes on the engine's `end_turn` or after 60 s.
 
 ## Demo
 
-**GET /api/demo/status** -> `{ chatEngine: 'mock'|'mcp'|'harness', chatEngineConnected, harnessUrl?, harnessReachable?, gameEngine: 'mock'|'mcp', gameEngineConnected, packages, plays }`.
+**GET /api/demo/status** -> `{ chatEngine: 'mock'|'mcp'|'harness', chatEngineConnected, harnessUrl?, harnessReachable?, activeChatEngine, chatFallback, gameEngine: 'mock'|'mcp', gameEngineConnected, packages, plays }`.
+`chatEngine` is the configured engine (default `harness`); `activeChatEngine` is what a new session gets now, and `chatFallback` is true when that is the mock standing in.
 `harnessUrl` and `harnessReachable` only when `chatEngine` is `harness` (then `chatEngineConnected` = reachable).
 
 **POST /api/demo/reset** -> `{ ok: true }`. Clears bus and store, re-seeds, re-attaches the in-process engines.

@@ -111,5 +111,6 @@ A `start` action is prepended automatically. `"$last"` targets the last card of 
 
 ## Fallback
 
+The app defaults to `CHAT_ENGINE=harness` (falls back to the mock if the harness `/health` fails).
 Set `CHAT_ENGINE=mock` in the app `.env.local` to force the built-in mock engine (demo without you).
 With `CHAT_ENGINE=mcp` the app waits for you, and still falls back to the mock if nothing polled for 30s.

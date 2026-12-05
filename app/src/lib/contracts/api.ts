@@ -47,6 +47,8 @@ export interface VouchersResponse { vouchers: Voucher[] }
 export interface DemoStatusResponse {
   chatEngine: 'mock' | 'mcp' | 'harness'; chatEngineConnected: boolean
   harnessUrl?: string; harnessReachable?: boolean   // set when chatEngine is 'harness'
+  activeChatEngine: 'mock' | 'mcp' | 'harness'      // engine a new session gets now
+  chatFallback: boolean                              // true when activeChatEngine is the mock standing in for chatEngine
   gameEngine: 'mock' | 'mcp'; gameEngineConnected: boolean
   packages: number; plays: number
 }
