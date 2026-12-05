@@ -1,0 +1,65 @@
+// In-memory demo state. Lives on globalThis so it survives Next dev hot reload. Reset with resetStore().
+import type { GamePackage, SellerDraft } from '../contracts/harness-types'
+import type { PlaySession, CompleteResponse } from '../contracts/game-context'
+import type { StudioPhase } from '../contracts/studio'
+import type { TemplateInfo, Voucher } from '../contracts/buyer'
+import type { ProductItem } from '../contracts/harness-types'
+
+export interface StudioSession {
+  sessionId: string
+  productId: string
+  sellerGoal: string
+  draft: SellerDraft | null
+  phase: StudioPhase
+  transcript: { role: 'seller' | 'assistant'; text: string; at: number }[]
+  engine: 'mock' | 'mcp'
+  createdAt: number
+}
+
+export interface PlayRecord {
+  session: PlaySession
+  used: boolean
+  verdict?: CompleteResponse
+  hints: { id: string; label: string; at: number }[]
+}
+
+export interface Budget { packageId: string; remaining: number; perBuyerCap: number }
+
+export interface Store {
+  products: Map<string, ProductItem & { emoji?: string; gradient?: string; seller?: string; stock?: number }>
+  sessions: Map<string, StudioSession>
+  packages: Map<string, { pkg: GamePackage; plays: number; publishedAt: number; seed: boolean }>
+  templates: Map<string, TemplateInfo>
+  plays: Map<string, PlayRecord>
+  budgets: Map<string, Budget>
+  vouchers: Map<string, Voucher[]>            // key: buyerId
+  engineSeen: { chat: number; game: number }  // last time an MCP engine polled (ms epoch), 0 = never
+}
+
+const g = globalThis as unknown as { __pcStore?: Store }
+
+function empty(): Store {
+  return {
+    products: new Map(), sessions: new Map(), packages: new Map(), templates: new Map(), plays: new Map(),
+    budgets: new Map(), vouchers: new Map(), engineSeen: { chat: 0, game: 0 },
+  }
+}
+
+export function store(): Store {
+  if (!g.__pcStore) { g.__pcStore = empty(); seedHooks.forEach((fn) => fn(g.__pcStore!)) }
+  return g.__pcStore
+}
+
+/** Seeders (fixtures) register here so store() and resetStore() both run them. */
+const seedHooks: ((s: Store) => void)[] = []
+export function registerSeed(fn: (s: Store) => void) { seedHooks.push(fn); if (g.__pcStore) fn(g.__pcStore) }
+
+export function resetStore() { g.__pcStore = empty(); seedHooks.forEach((fn) => fn(g.__pcStore!)) }
+
+export const newId = (prefix: string) => `${prefix}_${Math.random().toString(36).slice(2, 10)}`
+
+/** An MCP engine counts as connected if it polled within this window. */
+export const ENGINE_FRESH_MS = 30_000
+export function engineConnected(kind: 'chat' | 'game') {
+  return Date.now() - store().engineSeen[kind] < ENGINE_FRESH_MS
+}
