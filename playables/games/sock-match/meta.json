@@ -1,0 +1,10 @@
+{
+  "slug": "sock-match",
+  "productId": "socks-stripe",
+  "title": "Sock Match",
+  "howTo": "Tap two socks of the same colour!",
+  "mechanic": "tap",
+  "target": 320,
+  "music": "silly",
+  "order": 10
+}

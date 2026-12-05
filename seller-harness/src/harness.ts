@@ -4,8 +4,8 @@ import { createCreative, createGuidance, discoverProduct, nonempty } from './res
 import { HttpError } from './openai.js'
 import { sampleProducts } from './sampleProducts.js'
 import { preset, recommendedTemplate, targetLabel } from './templates.js'
-import { noReward, normalizeReward, validProduct, validate } from './validator.js'
-import { templates, isStudioDuration, type SuggestRequest, type RefineRequest, type PublishRequest, type DiscoveryPlan, type DiscoveryRequest, type FeedItem, type GenerationResult, type Creative, type DecisionTrace, type GamePackage, type GenerateRequest, type StudioSuggestion, type Overrides, type ProductItem, type SellerDraft } from './types.js'
+import { defaultReward, noReward, normalizeReward, sellerProfile, validProduct, validate } from './validator.js'
+import { templates, isStudioDuration, type SuggestRequest, type RefineRequest, type PublishRequest, type DiscoveryPlan, type DiscoveryRequest, type FeedItem, type GenerationResult, type Creative, type DecisionTrace, type GamePackage, type GenerateRequest, type StudioSuggestion, type Overrides, type ProductItem, type SellerDraft, type SellerProfile } from './types.js'
 
 function requireText(value: unknown, name: string): asserts value is string {
   if (!nonempty(value)) throw new HttpError(400, 'Expected ' + name + ' to be a nonempty string.')
@@ -47,7 +47,7 @@ function configure(draft: SellerDraft, product: ProductItem, o: Overrides): Sell
       theme: o.theme ?? c.theme, templateParams: { ...params, targetLabel: targetLabel(template, params) } } }
 }
 
-interface Session { product: ProductItem; draft: SellerDraft; picked: boolean; validated?: GamePackage }
+interface Session { product: ProductItem; draft: SellerDraft; picked: boolean; validated?: GamePackage; profile?: SellerProfile }
 
 export class SellerHarness {
   private sessions = new Map<string, Session>()
@@ -64,7 +64,7 @@ export class SellerHarness {
     this.sessions.set(id, structuredClone(next))
   }
 
-  private async compose(id: string, before: Session | undefined, product: ProductItem, goal: string, prompt: string, o: Overrides, refining: boolean): Promise<StudioSuggestion> {
+  private async compose(id: string, before: Session | undefined, product: ProductItem, goal: string, prompt: string, o: Overrides, refining: boolean, profile?: SellerProfile): Promise<StudioSuggestion> {
     const prior = refining ? before?.draft : undefined
     const trace = await decide(product, goal, prompt, prior)
     if (o.gameTemplate !== undefined && !templates.includes(o.gameTemplate))
@@ -79,12 +79,12 @@ export class SellerHarness {
     let guidance: { assistantReply: string; suggestedReplies: string[] } | undefined
     if (template && templates.includes(template) && isStudioDuration(seconds) && difficulty && trace.policySafe && trace.fitsTemplate) {
       const previous = prior?.gameTemplate === template && prior.gameConfig ? { ...prior.gameConfig, editablePrompt: prior.editablePrompt, rationale: prior.rationale, acceptanceChecks: prior.acceptanceChecks } : undefined
-      creative = await createCreative(product, goal, prompt, template, difficulty, seconds, question, previous)
+      creative = await createCreative(product, goal, prompt, template, difficulty, seconds, question, previous, profile)
     } else if (problems.length) {
-      guidance = await createGuidance(product, goal, prompt, trace, problems)
+      guidance = await createGuidance(product, goal, prompt, trace, problems, profile)
     }
     let draft: SellerDraft = { ...product, id: randomUUID(), createdAt: new Date().toISOString(), status: 'draft', sellerGoal: goal,
-      editablePrompt: creative?.editablePrompt ?? prompt, gameTemplate: template, reward: prior?.reward ?? noReward,
+      editablePrompt: creative?.editablePrompt ?? prompt, gameTemplate: template, reward: prior?.reward ?? defaultReward(profile, product.currency),
       decisionTrace: trace, approvedBySeller: false, generationSteps: [], rationale: creative?.rationale ?? '',
       acceptanceChecks: creative?.acceptanceChecks ?? [], gameConfig: creative && template && isStudioDuration(seconds) && difficulty ? {
         durationLabel: seconds + ' seconds', durationSeconds: seconds, difficulty, theme: creative.theme, templateParams: { ...creative.templateParams, targetLabel: targetLabel(template, creative.templateParams) },
@@ -95,13 +95,13 @@ export class SellerHarness {
       if (!result.gamePackage) throw new HttpError(400, result.errors.join(' '))
       draft.gameConfig = result.gamePackage.gameConfig
     }
-    this.save(id, before, { product, draft, picked })
+    this.save(id, before, { product, draft, picked, profile })
     const assistantReply = creative?.rationale || guidance?.assistantReply
     const suggestedReplies = creative?.suggestedReplies ?? guidance?.suggestedReplies
     return structuredClone({ sessionId: id, decisionTrace: trace, requiresManualTemplatePick: trace.requiresManualTemplatePick && !picked,
       clarifyingQuestion: question && (creative?.clarifyingQuestion || guidance?.assistantReply || question),
       assistantReply, suggestedReplies, gameTemplate: draft.gameTemplate,
-      recommendedTemplate: recommendedTemplate(draft), assistantIntro: 'Here is a game idea for you:', editablePrompt: draft.editablePrompt, draft })
+      recommendedTemplate: recommendedTemplate(draft), assistantIntro: 'Here is a game idea for ' + (profile?.shopName ?? 'you') + ':', editablePrompt: draft.editablePrompt, draft })
   }
 
   private resolveProduct(input: { productId?: string; product?: ProductItem }): ProductItem {
@@ -112,7 +112,7 @@ export class SellerHarness {
   }
   async discover(input: DiscoveryRequest): Promise<DiscoveryPlan> {
     const product = this.resolveProduct(input)
-    return discoverProduct(product)
+    return discoverProduct(product, sellerProfile(input.sellerProfile))
   }
   async suggest(input: SuggestRequest) {
     requireText(input.sellerGoal, 'sellerGoal')
@@ -121,7 +121,8 @@ export class SellerHarness {
     if (input.userPrompt !== undefined) requireText(input.userPrompt, 'userPrompt')
     const product = this.resolveProduct(input)
     const id = input.sessionId ?? randomUUID()
-    return this.compose(id, this.sessions.get(id), product, input.sellerGoal, input.userPrompt ?? '', {}, false)
+    const before = this.sessions.get(id)
+    return this.compose(id, before, product, input.sellerGoal, input.userPrompt ?? '', {}, false, sellerProfile(input.sellerProfile) ?? before?.profile)
   }
   async refine(input: RefineRequest) {
     const s = this.get(input.sessionId)
@@ -130,7 +131,7 @@ export class SellerHarness {
     const prompt = o.editablePrompt ?? input.editedPrompt ?? input.message
     requireText(prompt, 'message or editedPrompt')
     return this.compose(input.sessionId, s, s.product, s.draft.sellerGoal, prompt,
-      { ...o, editablePrompt: o.editablePrompt ?? input.editedPrompt }, true)
+      { ...o, editablePrompt: o.editablePrompt ?? input.editedPrompt }, true, s.profile)
   }
   async generate(input: GenerateRequest): Promise<GenerationResult> {
     const s = this.get(input.sessionId)
@@ -161,7 +162,7 @@ export class SellerHarness {
     if (settings.durationSeconds !== undefined && !isStudioDuration(settings.durationSeconds)) errors.push('Choose 15, 20 or 30 seconds.')
     if (settings.difficulty !== undefined && !['easy', 'medium', 'hard'].includes(settings.difficulty)) errors.push('Choose easy, medium or hard.')
     const result = validate(draft, product, draft.reward, errors)
-    this.save(input.sessionId, s, result.gamePackage ? { product, picked, draft: result.gamePackage, validated: result.gamePackage } :
+    this.save(input.sessionId, s, result.gamePackage ? { product, picked, draft: result.gamePackage, validated: result.gamePackage, profile: s.profile } :
       { ...s, validated: undefined, draft: { ...s.draft, status: 'draft', approvedBySeller: false, generationSteps: result.generationSteps } })
     return result
   }

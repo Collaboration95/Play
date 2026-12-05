@@ -99,9 +99,34 @@ export interface DiscoveryQuestion {
   question: string
   options: string[]
 }
+// Mirrors app/src/lib/contracts/seller-context.ts. Every field is optional: the harness ignores missing or malformed
+// values and uses the profile only for tone, audience context and default voucher sizing, never as product facts.
+export interface SellerCampaign {
+  name?: string
+  kind?: 'voucher' | 'flash_sale' | 'game' | 'bundle'
+  startedAt?: string
+  voucherValue?: number
+  redemptions?: number
+  ctrLiftPct?: number
+  conversionLiftPct?: number
+}
+export interface SellerProfile {
+  shopId?: string
+  shopName?: string
+  ownerName?: string
+  tier?: 'Mall' | 'Preferred' | 'Standard'
+  mainCategory?: string
+  region?: string
+  audience?: string
+  followers?: number
+  rating?: number
+  pastCampaigns?: SellerCampaign[]
+  voucherNorms?: { typicalValue?: number; maxValue?: number; typicalQuantity?: number; monthlyBudget?: number; currency?: string }
+}
 export interface DiscoveryRequest {
   productId?: string
   product?: ProductItem
+  sellerProfile?: SellerProfile
 }
 export interface DiscoveryPlan {
   greeting: string
@@ -149,6 +174,7 @@ export interface SuggestRequest {
   sessionId?: string
   productId?: string
   product?: ProductItem
+  sellerProfile?: SellerProfile
   sellerGoal: string
   userPrompt?: string
 }

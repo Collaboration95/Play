@@ -314,3 +314,21 @@ test('POST /api/seller/discover generates product-specific questions for custom 
   assert.ok(plan.questions.every((q: { options: string[] }) => q.options.length >= 2))
   assert.ok(plan.quickPrompts.length >= 2)
 })
+
+test('sellerProfile personalises copy, sizes the default voucher within norms, and is ignored when malformed', async () => {
+  const h = new SellerHarness()
+  const sellerProfile = { shopName: 'HydroMei Official Store', audience: 'students', unknown: true,
+    voucherNorms: { typicalValue: 20, maxValue: 15, typicalQuantity: 100, currency: 'MYR' } }
+  const plan = await h.discover({ productId: 'bottle-001', sellerProfile })
+  assert.match(plan.greeting, /^Hi HydroMei Official Store!/)
+  const s = await h.suggest({ ...bottle, sellerProfile })
+  assert.equal(s.assistantIntro, 'Here is a game idea for HydroMei Official Store:')
+  assert.equal(s.draft.reward.type, 'voucher')
+  assert.equal(s.draft.reward.value, 15)
+  assert.equal(s.draft.reward.quantity, 100)
+  const refined = await h.refine({ sessionId: s.sessionId, message: 'Make it 15s and easy' })
+  assert.equal(refined.assistantIntro, 'Here is a game idea for HydroMei Official Store:')
+  const bad = await h.suggest({ ...bottle, sellerProfile: 'nope' as never })
+  assert.equal(bad.assistantIntro, 'Here is a game idea for you:')
+  assert.equal(bad.draft.reward.type, 'none')
+})

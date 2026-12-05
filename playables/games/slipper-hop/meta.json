@@ -1,0 +1,10 @@
+{
+  "slug": "slipper-hop",
+  "productId": "slippers-blue",
+  "title": "Slipper Hop",
+  "howTo": "Tap to hop over the slippery stuff!",
+  "mechanic": "tap",
+  "target": 350,
+  "music": "silly",
+  "order": 16
+}

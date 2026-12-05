@@ -12,6 +12,7 @@ export const DEFAULT_SHOP_ID = 'shop-demo'
 export const DEFAULT_SELLER: SellerProfile = {
   shopId: DEFAULT_SHOP_ID,
   shopName: MEI_SHOP_NAME,
+  ownerName: 'Mei',
   tier: 'Mall',
   mainCategory: 'Home & Living',
   region: 'MY',

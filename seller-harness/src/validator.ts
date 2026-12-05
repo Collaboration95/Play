@@ -1,4 +1,4 @@
-import { templates, isStudioDuration, type GamePackage, type GenerationStep, type ProductItem, type RewardRule, type SellerDraft } from './types.js'
+import { templates, isStudioDuration, type GamePackage, type GenerationStep, type ProductItem, type RewardRule, type SellerCampaign, type SellerDraft, type SellerProfile } from './types.js'
 import { targetLabel } from './templates.js'
 import { validCreative, nonempty } from './responsesClient.js'
 
@@ -11,6 +11,27 @@ export function validProduct(p: ProductItem) {
     nonempty(p.currency) && Number.isFinite(p.price) && p.price >= 0 && Array.isArray(p.productFeatures) &&
     p.productFeatures.length > 0 && p.productFeatures.every(nonempty)
 }
+// Lenient: keep only well-typed fields, drop the rest; a non-object profile is ignored rather than rejected.
+export function sellerProfile(input: unknown): SellerProfile | undefined {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return undefined
+  const text = (v: unknown) => nonempty(v) ? v.trim().slice(0, 160) : undefined
+  const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined
+  const pick = <T extends object>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T
+  const p = input as Record<string, unknown>
+  const norms = p.voucherNorms && typeof p.voucherNorms === 'object' && !Array.isArray(p.voucherNorms) ? p.voucherNorms as Record<string, unknown> : undefined
+  const campaigns = Array.isArray(p.pastCampaigns) ? p.pastCampaigns
+    .filter((c): c is Record<string, unknown> => !!c && typeof c === 'object' && !Array.isArray(c))
+    .map(c => pick<SellerCampaign>({ name: text(c.name), kind: ['voucher', 'flash_sale', 'game', 'bundle'].includes(c.kind as string) ? c.kind as SellerCampaign['kind'] : undefined,
+      startedAt: text(c.startedAt), voucherValue: num(c.voucherValue), redemptions: num(c.redemptions), ctrLiftPct: num(c.ctrLiftPct), conversionLiftPct: num(c.conversionLiftPct) }))
+    .filter(c => Object.keys(c).length).slice(0, 5) : undefined
+  return pick<SellerProfile>({ shopId: text(p.shopId), shopName: text(p.shopName), ownerName: text(p.ownerName),
+    tier: ['Mall', 'Preferred', 'Standard'].includes(p.tier as string) ? p.tier as SellerProfile['tier'] : undefined,
+    mainCategory: text(p.mainCategory), region: text(p.region), audience: text(p.audience), followers: num(p.followers), rating: num(p.rating),
+    pastCampaigns: campaigns?.length ? campaigns : undefined,
+    voucherNorms: norms && pick({ typicalValue: num(norms.typicalValue), maxValue: num(norms.maxValue), typicalQuantity: num(norms.typicalQuantity),
+      monthlyBudget: num(norms.monthlyBudget), currency: text(norms.currency) }) })
+}
+
 export const noReward: RewardRule = { type: 'none', displayLabel: 'No reward', value: 0, quantity: 0, maxSubsidy: 0, minScoreToWin: 0, isSimulated: true }
 
 // Multiply decimal coefficients before converting back to the shared JSON number.
@@ -28,6 +49,14 @@ export function normalizeReward(r: RewardRule, currency = 'MYR'): RewardRule | n
   if (!Number.isFinite(maxSubsidy) || maxSubsidy > Number.MAX_SAFE_INTEGER) return null
   const amount = currency === 'MYR' ? 'RM' + r.value : currency + ' ' + r.value
   return { type: 'voucher', displayLabel: amount + ' off voucher', value: r.value, quantity: r.quantity, minScoreToWin: r.minScoreToWin, maxSubsidy, isSimulated: true }
+}
+
+// Default draft voucher from the seller's norms: typical value capped at maxValue, typical quantity. No usable norms => no reward.
+export function defaultReward(profile: SellerProfile | undefined, currency: string): RewardRule {
+  const n = profile?.voucherNorms
+  if (!n || (n.currency && n.currency !== currency) || !n.typicalValue || !n.typicalQuantity) return { ...noReward }
+  const value = n.maxValue !== undefined ? Math.min(n.typicalValue, n.maxValue) : n.typicalValue
+  return normalizeReward({ ...noReward, type: 'voucher', value, quantity: Math.floor(n.typicalQuantity), minScoreToWin: 80 }, currency) ?? { ...noReward }
 }
 
 export function simulateGameplay(pkg: GamePackage) {

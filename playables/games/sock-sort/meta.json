@@ -1,0 +1,10 @@
+{
+  "slug": "sock-sort",
+  "productId": "socks-stripe",
+  "title": "Sock Sort",
+  "howTo": "Steer each sock into its colour basket!",
+  "mechanic": "drag",
+  "target": 320,
+  "music": "bouncy",
+  "order": 15
+}

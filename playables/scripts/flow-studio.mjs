@@ -1,0 +1,20 @@
+// Studio flow: node scripts/flow-studio.mjs <outdir> [base] [--desktop]
+import { chromium } from 'playwright';
+const args = process.argv.slice(2); const out = args[0]; const base = args[1] && !args[1].startsWith('--') ? args[1] : 'http://localhost:5130';
+const desk = args.includes('--desktop');
+const b = await chromium.launch();
+const p = await b.newPage(desk ? { viewport: { width: 1440, height: 900 } } : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
+const tag = desk ? 'd' : 'm';
+p.on('pageerror', e => console.error('pageerror', e.message)); p.on('console', m => m.type() === 'error' && console.error('console', m.text()));
+await p.goto(base + '/studio'); await p.waitForTimeout(1200); await p.screenshot({ path: `${out}/st-${tag}1-dash.png` });
+await p.click('[data-menu=cap-white]'); await p.waitForTimeout(400); await p.screenshot({ path: `${out}/st-${tag}2-menu.png` });
+await p.click('.sheet [data-act=game]'); await p.waitForTimeout(600); await p.screenshot({ path: `${out}/st-${tag}3-chat.png` });
+await p.fill('#input', 'its a hot day in KL and everyone is sweating, save them'); await p.click('#send');
+await p.waitForTimeout(15000); await p.screenshot({ path: `${out}/st-${tag}4-building.png` });
+await p.waitForSelector('[data-preview]', { timeout: 180000 }); await p.waitForTimeout(2500); await p.screenshot({ path: `${out}/st-${tag}5-built.png` });
+await p.click('[data-preview]'); await p.waitForTimeout(1500); await p.screenshot({ path: `${out}/st-${tag}6-preview.png` });
+await p.click('#publish'); await p.waitForSelector('#pub-live:not([hidden])'); await p.waitForTimeout(500);
+await fetch(base + '/api/plays', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug: await p.evaluate(() => document.querySelector('#qr') && location.hash || ''), score: 0 }) }).catch(() => {});
+await p.screenshot({ path: `${out}/st-${tag}7-live.png` });
+console.log((await p.$$eval('#msgs .msg', l => l.map(x => x.innerText.replace(/\s+/g, ' ').slice(0, 160)))).join('\n'));
+await b.close();

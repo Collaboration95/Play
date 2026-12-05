@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Studio">
+<meta name="theme-color" content="#0d0d0f">
+<link rel="manifest" href="/studio.webmanifest">
+<link rel="apple-touch-icon" href="/img/icon-studio-180.png">
+<title>Seller Studio</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@500;600&family=Baloo+2:wght@700;800&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="/studio.css">
+</head>
+<body class="studio">
+<div class="frame" id="frame">
+
+  <!-- 1. DASHBOARD -->
+  <section class="screen" id="s-dash">
+    <header class="bar">
+      <div class="shop-av">KA</div>
+      <div class="grow"><div class="label">Seller Studio</div><div class="shop-name">Kedai Aiman</div></div>
+      <span class="tag accent">Seller</span>
+    </header>
+    <div class="screen-body">
+      <div class="pad">
+        <h1 class="h1">Welcome back, Aiman</h1>
+        <p class="muted sub">This week: <b class="num" id="wk-orders">412</b> orders · <b class="num" id="wk-plays">0</b> game plays</p>
+      </div>
+      <div class="pad"><div class="label">Top product</div></div>
+      <div class="pad"><div class="top card" id="top"></div></div>
+      <div class="pad row-h"><div class="label">Products</div><div class="label" id="count"></div></div>
+      <ul class="plist" id="plist"></ul>
+    </div>
+  </section>
+
+  <!-- 2. GAME CHAT -->
+  <section class="screen" id="s-chat" hidden>
+    <header class="bar line">
+      <button class="icon-btn" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <img class="chat-thumb" id="chat-thumb" alt="">
+      <div class="grow"><div class="label">Create a game</div><div class="chat-title" id="chat-title"></div></div>
+    </header>
+    <div class="screen-body" id="msgs"></div>
+    <form class="composer" id="composer">
+      <div class="live-tx" id="live-tx" hidden><span class="dot"></span><span id="live-text">Listening…</span></div>
+      <div class="comp-row">
+        <button type="button" class="mic" id="mic" aria-label="Talk"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+        <textarea id="input" rows="1" placeholder="Describe your game idea…"></textarea>
+        <button class="send" id="send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </div>
+    </form>
+  </section>
+
+  <!-- 3. LIVE (after Publish to Play on the chat card) -->
+  <section class="screen" id="s-pub" hidden>
+    <header class="bar line">
+      <button class="icon-btn" data-back aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="grow"><div class="label" id="pub-label">Live</div><div class="chat-title" id="pub-title"></div></div>
+      <span class="tag good">Live</span>
+    </header>
+    <div class="screen-body pub-body">
+      <div class="device" id="device"></div>
+      <div class="pub-side">
+        <div id="pub-live">
+          <div class="live-head"><span class="pulse"></span>Live in the Play feed</div>
+          <div class="stats">
+            <div><div class="label">Plays</div><div class="stat num" id="st-plays">0</div></div>
+            <div><div class="label">Best</div><div class="stat num" id="st-best">–</div></div>
+            <div><div class="label">Vouchers</div><div class="stat num" id="st-v">0</div></div>
+          </div>
+          <div class="feed-log" id="feed-log"><div class="muted small">Plays from shoppers appear here live.</div></div>
+          <div class="qr-row"><div class="qr" id="qr"></div><div class="muted small">Scan to play it on your phone</div></div>
+          <button class="btn btn-block ghost" id="done">Back to dashboard</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="overlay"></div>
+  <div class="toast" id="toast"></div>
+</div>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="/studio.js" type="module"></script>
+</body>
+</html>

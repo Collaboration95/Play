@@ -28,6 +28,7 @@ export const SELLERS: SellerProfile[] = [
     // Products: bottle-001 (RM30, hero) and tumbler-001 (RM45.90). RM5 typical = 11-17% of price.
     shopId: DEMO_SHOP_ID,
     shopName: MEI_SHOP_NAME,
+    ownerName: 'Mei',
     tier: 'Mall',
     mainCategory: 'Drinkware',
     region: 'MY',

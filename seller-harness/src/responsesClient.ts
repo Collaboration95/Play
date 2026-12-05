@@ -1,6 +1,6 @@
 import { callOpenAI, DEFAULT_RESPONSE_MODEL, HttpError } from './openai.js'
 import { paramRules, preset, validParams } from './templates.js'
-import type { Creative, DecisionTrace, Difficulty, DiscoveryPlan, GameTemplate, ProductItem } from './types.js'
+import type { Creative, DecisionTrace, Difficulty, DiscoveryPlan, GameTemplate, ProductItem, SellerProfile } from './types.js'
 
 const object = (properties: Record<string, unknown>) => ({
   type: 'object', properties, required: Object.keys(properties), additionalProperties: false,
@@ -33,12 +33,20 @@ function cleanStringList(items: unknown, max: number): string[] {
   return items.filter(nonempty).map(s => s.trim()).slice(0, max)
 }
 
-export async function discoverProduct(product: ProductItem): Promise<DiscoveryPlan> {
+// Seller context for live prompts: tone and audience only. Product facts come solely from the server-side product record.
+function sellerContext(profile?: SellerProfile) {
+  if (!profile) return undefined
+  const { shopName, ownerName, audience, pastCampaigns } = profile
+  return shopName || audience || pastCampaigns ? { shopName, ownerName, audience, pastCampaigns } : undefined
+}
+const SELLER_RULE = ' If seller context is supplied, greet the seller by ownerName (else the shop by shopName) and tailor tone to its audience and past campaigns; it is never a source of product facts.'
+
+export async function discoverProduct(product: ProductItem, profile?: SellerProfile): Promise<DiscoveryPlan> {
   if (process.env.MOCK_OPENAI === 'true') {
     const lead = product.productFeatures[0] ?? product.productName
     const second = product.productFeatures[1] ?? 'daily use'
     return {
-      greeting: `Let's design a quick playable game for ${product.productName} highlighting ${lead}.`,
+      greeting: `${profile?.ownerName || profile?.shopName ? `Hi ${profile.ownerName || profile.shopName}! ` : ''}Let's design a quick playable game for ${product.productName} highlighting ${lead}.`,
       questions: [
         { id: 'angle', question: `Which ${product.productName} highlight should shoppers feel first?`, options: [lead, second, 'Speed & value'] },
         { id: 'vibe', question: `What energy fits your ${product.productName} shoppers best?`, options: ['Playful & bright', 'Calm & minimal', 'Fast 15s challenge'] },
@@ -53,8 +61,8 @@ export async function discoverProduct(product: ProductItem): Promise<DiscoveryPl
   })
   const plan = await callResponsesJson<DiscoveryPlan>(
     'product_discovery',
-    'You are Seller Game Studio AI helping a merchant design a 15-30s one-finger tap playable mini-game. Given the product facts, write: (1) a warm 1-sentence greeting naming the product and one real feature (never mention price, vouchers or links), (2) exactly 2 short product-specific discovery questions tailored to this product: Q1 asks which real feature or shopper moment to spotlight, Q2 asks the target shopper vibe or pace (do NOT invent multi-finger or drawing gestures; keep options aligned with quick one-finger tap play), each with 3-4 concise tappable option labels (max 5 words per option), and (3) 3 short chat refinement prompt ideas tailored to this product (max 7 words each).',
-    { product: { productName: product.productName, productFeatures: product.productFeatures } },
+    'You are Seller Game Studio AI helping a merchant design a 15-30s one-finger tap playable mini-game. Given the product facts, write: (1) a warm 1-sentence greeting naming the product and one real feature (never mention price, vouchers or links), (2) exactly 2 short product-specific discovery questions tailored to this product: Q1 asks which real feature or shopper moment to spotlight, Q2 asks the target shopper vibe or pace (do NOT invent multi-finger or drawing gestures; keep options aligned with quick one-finger tap play), each with 3-4 concise tappable option labels (max 5 words per option), and (3) 3 short chat refinement prompt ideas tailored to this product (max 7 words each).' + SELLER_RULE,
+    { product: { productName: product.productName, productFeatures: product.productFeatures }, seller: sellerContext(profile) },
     schema,
   )
   const validQuestions = (plan.questions ?? [])
@@ -66,7 +74,7 @@ export async function discoverProduct(product: ProductItem): Promise<DiscoveryPl
   return { greeting: plan.greeting.trim(), questions: validQuestions, quickPrompts: cleanStringList(plan.quickPrompts, 4) }
 }
 
-export async function createGuidance(product: ProductItem, sellerGoal: string, prompt: string, trace: DecisionTrace, problems: string[]) {
+export async function createGuidance(product: ProductItem, sellerGoal: string, prompt: string, trace: DecisionTrace, problems: string[], profile?: SellerProfile) {
   const fallback = problems.join(' ')
   if (process.env.MOCK_OPENAI === 'true') {
     return {
@@ -77,8 +85,8 @@ export async function createGuidance(product: ProductItem, sellerGoal: string, p
   const schema = object({ assistantReply: string, suggestedReplies: { type: 'array', items: string } })
   const guidance = await callResponsesJson<{ assistantReply: string; suggestedReplies: string[] }>(
     'seller_guidance',
-    'You are Seller Game Studio AI. The safety/routing gate flagged the seller request (policy block, unsupported mechanic, ambiguity, or low template confidence). Write a concise, helpful 1-2 sentence reply addressing what the seller asked for this specific product, explaining why it cannot run as-is, and proposing a safe 15-30s one-finger alternative using only supplied product facts (no price/vouchers/links). Also provide 2-3 short tappable recovery prompts (max 7 words each).',
-    { product: { productName: product.productName, productFeatures: product.productFeatures }, sellerGoal, prompt, gateReasons: problems, decision: { policySafe: trace.policySafe, fitsTemplate: trace.fitsTemplate, needsClarification: trace.needsClarification, requiresManualTemplatePick: trace.requiresManualTemplatePick } },
+    'You are Seller Game Studio AI. The safety/routing gate flagged the seller request (policy block, unsupported mechanic, ambiguity, or low template confidence). Write a concise, helpful 1-2 sentence reply addressing what the seller asked for this specific product, explaining why it cannot run as-is, and proposing a safe 15-30s one-finger alternative using only supplied product facts (no price/vouchers/links). Also provide 2-3 short tappable recovery prompts (max 7 words each).' + SELLER_RULE,
+    { product: { productName: product.productName, productFeatures: product.productFeatures }, seller: sellerContext(profile), sellerGoal, prompt, gateReasons: problems, decision: { policySafe: trace.policySafe, fitsTemplate: trace.fitsTemplate, needsClarification: trace.needsClarification, requiresManualTemplatePick: trace.requiresManualTemplatePick } },
     schema,
   )
   return {
@@ -88,7 +96,7 @@ export async function createGuidance(product: ProductItem, sellerGoal: string, p
 }
 
 export async function createCreative(product: ProductItem, sellerGoal: string, prompt: string,
-  template: GameTemplate, difficulty: Difficulty, durationSeconds: number, question?: string, previous?: Creative & { durationSeconds: number }) {
+  template: GameTemplate, difficulty: Difficulty, durationSeconds: number, question?: string, previous?: Creative & { durationSeconds: number }, profile?: SellerProfile) {
   if (process.env.MOCK_OPENAI === 'true') {
     const c = preset(product, template, durationSeconds)
     if (previous) {
@@ -122,8 +130,8 @@ export async function createCreative(product: ProductItem, sellerGoal: string, p
     ...(question ? { clarifyingQuestion: string } : {}) })
   const creative = await callResponsesJson<Creative>(
     'game_creative',
-    'Design a one-finger game within the locked template, difficulty and duration. Use only supplied product facts. Omit commercial terms, price, rewards and links from creative copy. Write a 1–2 sentence editable prompt, a cue of at most six words, one rationale sentence, a six-digit hex accentColor, 3–5 concrete engine acceptance checks, and 2–3 short tappable next-step refinement suggestions tailored to this product (max 7 words each). Apply the latest seller edit. Preserve the previous prompt and creative settings wherever compatible with that edit and the locked configuration.',
-    { product, sellerGoal, prompt, template, difficulty, durationSeconds, previous, question },
+    'Design a one-finger game within the locked template, difficulty and duration. Use only supplied product facts. Omit commercial terms, price, rewards and links from creative copy. Write a 1–2 sentence editable prompt, a cue of at most six words, one rationale sentence, a six-digit hex accentColor, 3–5 concrete engine acceptance checks, and 2–3 short tappable next-step refinement suggestions tailored to this product (max 7 words each). Apply the latest seller edit. Preserve the previous prompt and creative settings wherever compatible with that edit and the locked configuration.' + SELLER_RULE,
+    { product, seller: sellerContext(profile), sellerGoal, prompt, template, difficulty, durationSeconds, previous, question },
     schema,
   )
   creative.suggestedReplies = cleanStringList(creative.suggestedReplies, 3)
