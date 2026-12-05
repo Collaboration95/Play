@@ -235,21 +235,23 @@ export function HomeScreen() {
         {[
           { l: "Home", i: Home, a: true },
           { l: "Mall", i: Store },
-          { l: "Live", i: Tv },
+          { l: "Play", i: Gamepad2, href: "/games" },
           { l: "Video", i: Video },
           { l: "Me", i: User },
-        ].map(({ l, i: Icon, a }) => (
-          <span
-            key={l}
-            className={cn(
-              "flex flex-col items-center gap-0.5 text-muted-foreground",
-              a && "text-primary"
-            )}
-          >
-            <Icon className="size-5" />
-            {l}
-          </span>
-        ))}
+        ].map(({ l, i: Icon, a, href }) => {
+          const cls = cn("flex flex-col items-center gap-0.5 text-muted-foreground", a && "text-primary")
+          return href ? (
+            <Link key={l} href={href} className={cls}>
+              <Icon className="size-5" />
+              {l}
+            </Link>
+          ) : (
+            <span key={l} className={cls}>
+              <Icon className="size-5" />
+              {l}
+            </span>
+          )
+        })}
       </nav>
     </div>
   )
