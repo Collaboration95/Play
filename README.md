@@ -78,6 +78,58 @@ Small sellers need affordable creative production and reach; livestream sellers 
 4. Codex generates or adapts game code and runs checks during development (or through a runtime agent only if actually implemented).
 5. Seller previews and approves the experience. Add it to the playable feed.
 
+
+### Mobile-first Seller Game Studio — creation experience
+
+**Design reference:** [Snapchat — Creating an AI picture (5-screen mobile flow)](https://mobbin.com/flows/af0e48b1-9fc3-44f2-92b7-3e0b4bddb5c9?tab=screens). Use the AI-assisted creation concept, not a copy of Snapchat's interface. The individual reference screenshots have not been independently inspected.
+
+**2. Proposed mobile seller experience**
+
+The seller shares the product and commercial intention; AI translates that intention into a playable campaign. The seller retains creative control and approves the game before publishing.
+
+| Step | Mobile screen | Seller interaction | Output |
+|---|---|---|---|
+| 1 | Product & goal | Select an existing product or upload product information; describe the campaign goal. | Product facts and campaign objective |
+| 2 | Create with AI | Describe or refine the game prompt by text or optional voice; review AI's suggested mechanic. | Editable game prompt and recommended template |
+| 3 | Choose & customise | Select the template, product assets, duration, target, difficulty, theme and optional reward. | Approved game configuration |
+| 4 | Generating your game | Show actual progress: configure template, apply product assets and test gameplay. | Validated playable game package |
+| 5 | Your game is ready | Play the preview, edit the prompt if needed, then approve and publish. | Published game in the buyer feed |
+
+Example: select a 750ml Water Bottle (RM30 sample price), enter "Help shoppers discover its 750ml capacity", then refine the suggested prompt: "Create a 20-second timing game. Tap to stop the water at 750ml." Choose Perfect Fill, set difficulty to Easy and optionally attach a clearly labelled sample RM5 voucher. Test the resulting game on mobile before publication.
+
+**Visual reference:** Original five-screen Shopee Playable Commerce storyboard is intended to be preserved unchanged as `assets/seller-game-studio.png`. PNG upload is pending; this text does not replace the approved visual.
+
+**3. What the game engine does behind the scenes**
+
+```mermaid
+flowchart TD
+ S[Mobile Seller Studio: product, goal, game prompt] --> AI[AI Campaign Intelligence: Responses and Decisions]
+ AI --> C[Seller confirms template and configuration]
+ C --> E[Reusable Game Engine]
+ subgraph GE[Game Engine modules]
+ T[Cap Toss]
+ F[Perfect Fill]
+ M[Case Match]
+ R[Shared runtime: touch, animation, timing, scoring, product assets, completion]
+ T --> R
+ F --> R
+ M --> R
+ end
+ E --> T
+ E --> F
+ E --> M
+ B[Codex: build, adapt, test] --> E
+ R --> V[Validated mobile preview]
+ V -->|Edit prompt| AI
+ V -->|Seller approval| P[Playable shopping feed]
+ P --> Q[Play, score, product reveal, eligible reward, shop]
+```
+
+The game engine handles reusable mechanics and real-time gameplay; AI selects and configures the game from product facts and seller goals. Codex creates, adapts and tests modules during development, or through an in-app agent only if that workflow is actually implemented. The seller never needs to write code. Product facts and reward rules remain authoritative; generated games cannot issue rewards or access secrets.
+
+**Demo:** Create a game from a seller's product and goal, refine the prompt, configure the template, preview it and publish it to the buyer feed. Show actual generation and testing evidence, and distinguish simulated data and proposed integrations from working functionality.
+
+
 ### Shopper journey
 1. Open playable feed; the first game is immediately visible and playable.
 2. Tap, drag, swipe or hold to play; swipe vertically to skip or move between games.
