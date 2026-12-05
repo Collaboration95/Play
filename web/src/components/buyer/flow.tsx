@@ -44,6 +44,8 @@ import { Separator } from "@/components/ui/separator"
 import { feed, formatPrice, templateById } from "@/lib/mock-data"
 import { cn } from "@/lib/utils"
 
+import { StatusBar } from "./chrome"
+import { FeedScreen } from "./feed"
 import type { Screen } from "./screens"
 
 
@@ -59,9 +61,9 @@ const VOUCHER_DAYS = 7
 const toMl = (level: number) => Math.round((level / TARGET) * 750)
 const accuracy = (level: number) => Math.max(0, Math.round(100 - (Math.abs(toMl(level) - 750) / 750) * 100))
 
-function NextGame() {
+function NextGame({ onClick }: { onClick?: () => void }) {
   return (
-    <Button variant="ghost" className="w-full text-muted-foreground">
+    <Button variant="ghost" className="w-full text-muted-foreground" onClick={onClick}>
       <SkipForward /> Next game: Cap Toss
     </Button>
   )
@@ -108,7 +110,17 @@ export function BuyerFlow({ initial }: { initial: Screen }) {
 
   return (
     <PhoneFrame>
-      {screen === "home" && <HomeScreen onPlay={() => setScreen("rules")} />}
+      {screen === "home" && <HomeScreen onPlay={() => setScreen("feed")} />}
+      {(screen === "feed" || screen === "feed-next" || screen === "peek") && (
+        <FeedScreen
+          startIndex={screen === "feed-next" ? 1 : 0}
+          staticFrame={initial === screen}
+          peekOpen={initial === "peek" && screen === "peek"}
+          onPlay={() => setScreen("playing")}
+          onShop={() => setScreen("pdp")}
+          onClose={() => setScreen("home")}
+        />
+      )}
       {(screen === "rules" || screen === "playing") && (
         <GameScreen
           key={`${screen}-${outcome.tries}`}
@@ -130,6 +142,7 @@ export function BuyerFlow({ initial }: { initial: Screen }) {
             setScreen("pdp")
           }}
           onClose={() => setScreen("home")}
+          onNext={() => setScreen("feed-next")}
         />
       )}
       {screen === "miss" && (
@@ -146,6 +159,7 @@ export function BuyerFlow({ initial }: { initial: Screen }) {
             setScreen("pdp")
           }}
           onClose={() => setScreen("home")}
+          onNext={() => setScreen("feed-next")}
         />
       )}
       {screen === "pdp" && (
@@ -159,28 +173,6 @@ export function BuyerFlow({ initial }: { initial: Screen }) {
 /* Shared chrome                                                       */
 /* ------------------------------------------------------------------ */
 
-function StatusBar({ light = false }: { light?: boolean }) {
-  return (
-    <div
-      className={cn(
-        "flex h-9 shrink-0 items-center justify-between px-6 text-[13px] font-semibold",
-        light ? "text-white" : "text-foreground"
-      )}
-    >
-      <span>9:41</span>
-      <span className="flex items-center gap-1">
-        <span className="flex items-end gap-px">
-          {[2, 3, 4, 5].map((h) => (
-            <span key={h} className="w-[3px] rounded-sm bg-current" style={{ height: h * 2 }} />
-          ))}
-        </span>
-        <span className="ml-1 h-[11px] w-[22px] rounded-[3px] border border-current p-px">
-          <span className="block h-full w-3/4 rounded-[1px] bg-current" />
-        </span>
-      </span>
-    </div>
-  )
-}
 
 function ShopLogo() {
   return (
@@ -637,7 +629,9 @@ function WinScreen({
   onClaim,
   onShop,
   onClose,
+  onNext,
 }: {
+  onNext: () => void
   level: number
   claimed: boolean
   onClaim: () => void
@@ -678,7 +672,7 @@ function WinScreen({
         <Button size="lg" variant="outline" className="h-12 w-full rounded-full text-base" onClick={onShop}>
           <ShoppingBag /> Shop the product
         </Button>
-        <NextGame />
+        <NextGame onClick={onNext} />
       </div>
     </div>
   )
@@ -695,7 +689,9 @@ function MissScreen({
   onRetry,
   onConsolation,
   onClose,
+  onNext,
 }: {
+  onNext: () => void
   level: number
   triesLeft: number
   consolationClaimed: boolean
@@ -756,7 +752,7 @@ function MissScreen({
               Take it &amp; shop
             </Button>
           </div>
-          <NextGame />
+          <NextGame onClick={onNext} />
         </CardContent>
       </Card>
     </div>
