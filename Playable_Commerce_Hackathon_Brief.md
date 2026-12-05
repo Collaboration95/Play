@@ -12,7 +12,7 @@
 |---|---|
 | Project name | Playable Commerce (working name) |
 | Registered team name | TeamBridge |
-| Team members | Frankie Kok; [confirm remaining registered members and spelling] |
+| Team members | Frankie Kok, Guru Prasath, Xavier Loo, Syafiq Daniel (Ibn Ahmad ar-Raqmi) |
 | Complete submission document | [Upload this document to an approved shareable location and insert URL] |
 | Public GitHub repository | [Insert verified public repository URL] |
 | Deployed prototype / live demo | [Insert verified URL, if available] |
