@@ -1,0 +1,44 @@
+SHOPEE PLAY — 6-minute script (Round 1). Deck: v3/index.html. Live demo in the middle.
+
+(slide 0, while greeting, done by 0:10)
+Hi, we're Team 8, and this is Shopee Play.
+
+(slide 1, done by 0:40)
+On a shopping app, products get scrolled past. Thumb up, gone. Small sellers like Aiman, who sells caps from home in KL, can't afford a studio to make an ad that stops the scroll. But games get played: people stop, and they look at one thing for twenty seconds.
+Play turns any listing into a 20-second game. You play the product, and the prize is the product.
+
+(slide 2, done by 0:55)
+Every seller becomes a game maker. Aiman says one idea for his bottle, AI builds the game, and shoppers, a kid on the bus or a parent at home, play it and land on the product. Made by sellers, powered by AI.
+
+(LIVE DEMO, phone, 0:55 to 1:50)
+This is the shopper's feed. Swipe, and every card is a game. (tap Cap Toss) I flick the cap onto the matching shirt... twenty seconds... (point at the box) the mystery box opens on the real cap, and I've won RM5 off. See product: the voucher is already applied.
+
+(LIVE DEMO, seller phone/Studio, 1:50 to 3:30)
+Now the seller side. Aiman opens Studio, picks his cap and just says the idea. (tap mic, say the idea) The studio says what it kept and the twist it added, then it designs the game, writes the code and tests it on a virtual phone. (point at the build steps) Before, a playable ad needed a game studio. Now it's one sentence. (when ready) Here's the game. Publish.
+
+(LIVE DEMO, phone + judge, 3:30 to 4:15)
+It's already at the top of the shopper's feed. Scan the QR and play it yourself; your play shows up in Aiman's stats.
+
+(slide 5, done by 4:40)
+Why this works for everyone. Sellers get marketing without a studio. The feed will rank games by plays, so good games rise and their products get seen. Shoppers get something fun to open the app for, even when they're not shopping. And Shopee gets more minutes in the app and a new signal: what people choose to play.
+
+(slide 6, done by 5:05)
+Why Sea, and why now. Shopee has the products, sellers and shoppers. Garena knows how to make games people come back to. OpenAI builds each game: GPT Realtime hears the seller's idea, GPT designs the game, and the Codex loop writes, tests and fixes the code. Together that's Shopee Play: playable commerce.
+
+(slide 7, done by 5:35)
+Under the hood, this is the Codex loop running inside the app. The model writes the game, we run it on a headless phone and check errors, frames, touch and scoring. If it breaks, the errors go back for a fix, up to twice; if it still fails, a tested template takes over. (point at the log) That's a real run: 434 frames, zero errors. Every game in the feed has been played once before a shopper sees it. Every seller gets their own coding agent. And we built Play itself with Codex today.
+
+(slide 8, done by 6:00)
+Don't scroll past it. Play it. Scan and play. Thank you.
+
+IF YOU'RE RUNNING LONG
+- Skip the judge QR scan (3:30). Say "it's live at the top of the feed" and move to slide 5.
+- On slide 7, drop the template fallback sentence.
+- Skip slide 2 if the demo starts late; slide 1 already says what Play is.
+- If the live build is slow, use slides 3 and 4 as the fallback and keep talking over them.
+
+KEYS
+→ / Space / click: next. 1–8 jump to slides. 9: appendix (digits open its cards). 0: empty intro. n: notes. f: fullscreen.
+
+BEFORE GOING ON
+curl -XPOST https://playables.18-139-127-128.sslip.io/api/demo-reset

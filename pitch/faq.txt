@@ -1,0 +1,37 @@
+PLAY — FAQ for Q&A (appendix card numbers in brackets)
+
+1. What happens if a generated game is broken? [1]
+   1) Model writes the game  2) we run it on a headless phone: errors, frames, touch, score  3) errors go back to the model, max 2 repairs  4) still failing → a tested template.
+   A broken game never reaches the feed.
+
+2. How long does a game take? [3]
+   Our recorded run was ready in 47 s, prompt to playable. We say "under a minute" because it varies.
+
+3. How did you use Codex?
+   1) The studio runs the Codex loop inside the app: write code → run it → read errors → fix  2) we built Play with Codex during the hackathon.
+   Every seller effectively gets a coding agent for marketing.
+
+4. How do good games rise? [4]
+   1) Every play is logged  2) the feed ranks games by plays and completion  3) more plays → more people see the product card.
+   This ranking is the next step; today the feed order is set by us.
+
+5. Why would Shopee want this?
+   More reasons to open the app (low-intent shoppers come to play), more minutes, and a new signal: what people choose to play and which games lead to the product page.
+
+6. Why would sellers use it?
+   Marketing is hard: chasing trends, shooting videos. Here they say one sentence and get a game that ends on their product.
+
+7. Is the product shown accurately?
+   The in-game product follows the listing's colours and logo, and the real product photo is revealed in the mystery box at the end.
+
+8. How many games are there? [5]
+   16 games across 12 products live in the feed today, plus whatever sellers publish.
+
+9. Is it safe to run generated code? [7]
+   Each game runs in a sandboxed iframe with a small host SDK (canvas, timer, score, end). It is tested before publishing, and an edit that fails keeps the last good version.
+
+10. What about vouchers and the leaderboard? [8]
+   Score → coins → mystery box → voucher if you beat the target → rank. Leaderboard names are seeded for the demo, plus real plays.
+
+11. Which models?
+   GPT game director and coder via the Responses API; GPT Realtime transcription for the seller's voice.

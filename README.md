@@ -12,6 +12,19 @@ A cap, a sponge, a raincoat. Boring things get scrolled past. Shopee Play turns 
 
 > **[`playables/`](playables/) is the canonical final prototype.** Everything below runs from that one folder. [`prototypes/`](prototypes/) holds the supporting integration layer (a Next.js app with chat and game MCP servers, and the OpenAI seller harness) that can drive the same games; see [Supporting integration layer](#supporting-integration-layer).
 
+### Pitch deck
+
+[**▶ View the slides**](https://raw.githack.com/frankiekyt/Team_Bridge/main/pitch/index.html) · [**PDF**](pitch/Shopee-Play-pitch.pdf) · [Script](pitch/script.txt) · [FAQ](pitch/faq.txt)
+
+[![Shopee Play pitch deck](pitch/cover.jpg)](https://raw.githack.com/frankiekyt/Team_Bridge/main/pitch/index.html)
+
+<details><summary>All slides</summary>
+
+![All slides](pitch/slides.jpg)
+
+Keys: → next · 1–8 jump · 9 appendix · 0 intro · n notes · f fullscreen. The HTML is self-contained and works offline.
+</details>
+
 ![The shopper app: tap Play on the home page, play a 20-second cap game, the box opens to the real cap with an RM5 voucher, then the product page shows the voucher applied](docs/images/shop.jpg)
 
 ## How to play
