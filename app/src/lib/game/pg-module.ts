@@ -13,10 +13,20 @@
 // 0-100 (lib/game/pg.ts normalizePgScore). Inputs are not logged: pg games have no replay.
 import type { GameEvent, GameModule, HostCommand, PlaySession } from "../contracts/game-context"
 import { pgHostUrl, type PgGame } from "./pg"
+import { z } from "zod"
 
 const PROGRESS_MIN_MS = 250
 
-type PgMessage = { source?: unknown; type?: unknown; slug?: unknown; score?: unknown; message?: unknown; fatal?: unknown; dir?: unknown }
+/** Messages from the frame are untrusted (generated game code runs there): parse strictly, drop anything else. */
+const pgMessageSchema = z.object({
+  source: z.literal("pg"),
+  slug: z.string().max(200),
+  type: z.enum(["ready", "start", "score", "end", "swipe", "tap", "error"]),
+  score: z.number().finite().optional(),
+  message: z.string().transform((v) => v.slice(0, 500)).optional(),
+  fatal: z.boolean().optional(),
+  dir: z.number().optional(),
+})
 
 export interface PgModuleOptions {
   /** Vertical swipe inside the game frame outside play (feed scroll gesture): 1 = up/next, -1 = down/previous. */
@@ -38,6 +48,7 @@ export function createPgModule(game: PgGame, opts: PgModuleOptions = {}): GameMo
       iframe.src = pgHostUrl(game)
       iframe.setAttribute("sandbox", "allow-scripts")
       iframe.setAttribute("allow", "autoplay")
+      iframe.setAttribute("referrerpolicy", "no-referrer")
       iframe.title = game.product.title || game.slug
       iframe.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#1b1b2f"
       el.appendChild(iframe)
@@ -70,8 +81,9 @@ export function createPgModule(game: PgGame, opts: PgModuleOptions = {}): GameMo
 
       const onMessage = (e: MessageEvent) => {
         if (!iframe.contentWindow || e.source !== iframe.contentWindow) return
-        const m = e.data as PgMessage
-        if (!m || typeof m !== "object" || m.source !== "pg" || m.slug !== game.slug || typeof m.type !== "string") return
+        const parsed = pgMessageSchema.safeParse(e.data)
+        if (!parsed.success || parsed.data.slug !== game.slug) return
+        const m = parsed.data
         switch (m.type) {
           case "ready":
             frameReady = true
