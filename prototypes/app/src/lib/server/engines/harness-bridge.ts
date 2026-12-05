@@ -1,4 +1,4 @@
-// In-process bridge to Raqmi's seller harness (HTTP, see seller-harness/API_CONTRACT.md). Handles seller actions for
+// In-process bridge to Raqmi's seller harness (HTTP, see prototypes/seller-harness/API_CONTRACT.md). Handles seller actions for
 // sessions whose engine is 'harness'. The harness is the conversational brain (greeting, discovery questions, template
 // recommendation, creative copy, free-text edits); the app's plan loop does the rest, exactly as an MCP chat engine would:
 //

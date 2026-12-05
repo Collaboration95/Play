@@ -75,7 +75,7 @@ cap, consolation. In place of replay:
 # his server (separate checkout of origin/feat/playables)
 cd playables && npm install && npm start                     # :5130, headless check needs Playwright Chromium
 # the app
-cd app && GAME_ENGINE=playables CHAT_ENGINE=mock npx next dev --webpack -p 3260
+cd prototypes/app && GAME_ENGINE=playables CHAT_ENGINE=mock npx next dev --webpack -p 3260
 node scripts/smoke-playables.mjs http://localhost:3260        # plan -> build -> preview -> publish -> play caps -> voucher
 # with his server stopped, the same script checks the "unreachable" failure
 ```

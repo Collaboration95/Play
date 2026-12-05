@@ -35,10 +35,10 @@ Tool, resource and prompt tables: [docs/mcp.md](docs/mcp.md). HTTP routes: [docs
 
 ```bash
 # 1. Raqmi's harness: branch feat/seller-studio-integration-rebased
-cd seller-harness && npm i && MOCK_OPENAI=true PORT=3001 npm start     # drop MOCK_OPENAI for live OpenAI
+cd prototypes/seller-harness && npm i && MOCK_OPENAI=true PORT=3001 npm start     # drop MOCK_OPENAI for live OpenAI
 
 # 2. App
-cd app && npm install && cp .env.example .env.local   # set MCP_TOKEN if others can reach the app
+cd prototypes/app && npm install && cp .env.example .env.local   # set MCP_TOKEN if others can reach the app
 npm run dev                                           # http://localhost:3000, CHAT_ENGINE defaults to harness
 ```
 

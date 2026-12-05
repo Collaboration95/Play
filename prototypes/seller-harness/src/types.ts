@@ -99,7 +99,7 @@ export interface DiscoveryQuestion {
   question: string
   options: string[]
 }
-// Mirrors app/src/lib/contracts/seller-context.ts. Every field is optional: the harness ignores missing or malformed
+// Mirrors prototypes/app/src/lib/contracts/seller-context.ts. Every field is optional: the harness ignores missing or malformed
 // values and uses the profile only for tone, audience context and default voucher sizing, never as product facts.
 export interface SellerCampaign {
   name?: string

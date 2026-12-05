@@ -19,18 +19,18 @@ Requires **Node.js >= 20** (Node 22+ recommended).
 
 ```bash
 # 1. Run the mobile-first Playable Commerce web app (Next.js 16)
-cd app
+cd prototypes/app
 npm install
 npm run dev        # http://localhost:3000
 ```
 
 The app defaults to `CHAT_ENGINE=harness` (`HARNESS_URL=http://localhost:3001`) and falls back automatically to its built-in mock chat engine if the live AI harness is not running.
 
-To run with live OpenAI calls (`gpt-6-luna` Decisions API + `gpt-6.1-terra` Responses API), start the seller harness alongside `app/`:
+To run with live OpenAI calls (`gpt-6-luna` Decisions API + `gpt-6.1-terra` Responses API), start the seller harness alongside `prototypes/app/`:
 
 ```bash
 # 2. Optional: run live AI Seller Harness (server-side OPENAI_API_KEY only)
-cd seller-harness
+cd prototypes/seller-harness
 npm install
 echo "OPENAI_API_KEY=sk-..." > .env
 PORT=3001 npm start
@@ -40,9 +40,9 @@ cd ../app
 node scripts/smoke-harness.mjs http://localhost:3000
 ```
 
-- App documentation & routes: [`app/README.md`](../app/README.md)
-- Engine integration & MCP handoff: [`app/HANDOFF.md`](../app/HANDOFF.md)
-- Architecture, HTTP API & MCP reference: [`app/docs/architecture.md`](../app/docs/architecture.md) · [`app/docs/api.md`](../app/docs/api.md) · [`app/docs/mcp.md`](../app/docs/mcp.md)
+- App documentation & routes: [`prototypes/app/README.md`](../app/README.md)
+- Engine integration & MCP handoff: [`prototypes/app/HANDOFF.md`](../app/HANDOFF.md)
+- Architecture, HTTP API & MCP reference: [`prototypes/app/docs/architecture.md`](../app/docs/architecture.md) · [`prototypes/app/docs/api.md`](../app/docs/api.md) · [`prototypes/app/docs/mcp.md`](../app/docs/mcp.md)
 
 ---
 
@@ -56,7 +56,7 @@ node scripts/smoke-harness.mjs http://localhost:3000
 | Public GitHub repository | https://github.com/frankiekyt/Team_Bridge |
 | Build direction | AI-Native Products & Operations |
 | Screenshots | [`docs/screenshots/`](screenshots/) (mobile buyer feed & Seller Game Studio captures) |
-| Code assets | [`app/`](../app/) (Next.js 16 hub, HTTP APIs, MCP servers, `perfect-fill@0.2.0.js` game module & smoke tests), [`seller-harness/`](https://github.com/frankiekyt/Team_Bridge/tree/feat/seller-studio-integration-rebased/seller-harness) (live OpenAI Decisions + Responses engine), [`playables/`](https://github.com/frankiekyt/Team_Bridge/tree/feat/playables/playables) (game engine branch) |
+| Code assets | [`prototypes/app/`](../app/) (Next.js 16 hub, HTTP APIs, MCP servers, `perfect-fill@0.2.0.js` game module & smoke tests), [`prototypes/seller-harness/`](https://github.com/frankiekyt/Team_Bridge/tree/feat/seller-studio-integration-rebased/seller-harness) (live OpenAI Decisions + Responses engine), [`playables/`](https://github.com/frankiekyt/Team_Bridge/tree/feat/playables/playables) (game engine branch) |
 | OSS & provenance declarations | Completed in [Section 9](#9-declarations-and-provenance) |
 
 ---
@@ -169,9 +169,9 @@ Product facts (`price`, `currency`, `storefrontUrl`) and reward/try limits remai
 
 | Template ID | Sample product | Mechanic | Implementation status |
 |---|---|---|---|
-| `perfect-fill` | 750ml Water Bottle | Tap/hold to stop water at the 750ml target line | Built-in module + external `app/public/games/perfect-fill@0.2.0.js` with pure server `replay()` |
-| `cap-toss` | Baseball Cap | Tap to toss cap onto moving target | Built-in template module in `app/` + generator target on `feat/playables` |
-| `case-match` | Phone Case | Select the matching case before the phone drops | Built-in template module in `app/` + generator target on `feat/playables` |
+| `perfect-fill` | 750ml Water Bottle | Tap/hold to stop water at the 750ml target line | Built-in module + external `prototypes/app/public/games/perfect-fill@0.2.0.js` with pure server `replay()` |
+| `cap-toss` | Baseball Cap | Tap to toss cap onto moving target | Built-in template module in `prototypes/app/` + generator target on `feat/playables` |
+| `case-match` | Phone Case | Select the matching case before the phone drops | Built-in template module in `prototypes/app/` + generator target on `feat/playables` |
 
 ---
 
@@ -183,7 +183,7 @@ The user interface is **mobile-first** (designed for phone-sized vertical viewpo
 
 ### Implemented HTTP & MCP APIs
 
-**App hub (`app/src/app/api/`):**
+**App hub (`prototypes/app/src/app/api/`):**
 
 | Endpoint | Purpose |
 |---|---|
@@ -196,7 +196,7 @@ The user interface is **mobile-first** (designed for phone-sized vertical viewpo
 | `POST /api/mcp/chat` & `POST /api/mcp/game` | Streamable HTTP MCP servers for pluggable chat and game engines |
 | `GET /api/demo/status` & `POST /api/demo/reset` | Live engine health status and demo state reset |
 
-**AI Seller Harness (`seller-harness/src/server.ts`, default `http://localhost:3001`):**
+**AI Seller Harness (`prototypes/seller-harness/src/server.ts`, default `http://localhost:3001`):**
 
 | Endpoint | Purpose |
 |---|---|
@@ -213,16 +213,16 @@ The user interface is **mobile-first** (designed for phone-sized vertical viewpo
 |---|---|---|---|
 | Campaign creation & refinement | **OpenAI Decisions API (`gpt-6-luna`)** | **Live** | Evaluates 6 bounded gates (`policySafe`, `fitsTemplate`, `game_template`, `difficulty`, `duration_seconds`, `rewardSafe`) with fail-closed manual template pick on refusal/`other`/low confidence (`< 0.65`). |
 | Discovery & creative config | **OpenAI Responses API (`gpt-6.1-terra`)** | **Live** | Strict JSON Schema structured outputs for product discovery questions, game copy/config, quick-reply chips, and guardrail recovery advice. |
-| Play verdicts & rewards | **Deterministic server (`app/` + `seller-harness/`)** | **Live** | Enforces product prices/URLs, `BigInt` subsidy math, single-use play reservations, replay verification, and try/voucher caps. AI never validates money or stock. |
+| Play verdicts & rewards | **Deterministic server (`prototypes/app/` + `prototypes/seller-harness/`)** | **Live** | Enforces product prices/URLs, `BigInt` subsidy math, single-use play reservations, replay verification, and try/voucher caps. AI never validates money or stock. |
 | Mid-game runtime hints | Decisions API runtime checkpoints | **Future** | Planned extension for contextual mid-round hints; not called per-frame and not live today. |
 
 ### OpenAI technologies used
 
 | Capability | Status | Concrete role in this project |
 |---|---|---|
-| **Codex** | **Used (build-time)** | Parallel multi-track development guided by `AGENTS.md`, `app/HANDOFF.md`, and `app/skills/*/SKILL.md` (with MCP contract resources); TypeScript scaffolding, test authoring, and automated smoke/replay checks. *(Not claimed as an untrusted runtime browser sandbox.)* |
-| **OpenAI Decisions API (`gpt-6-luna`)** | **Live at runtime** | `POST /v1/decisions` in `seller-harness/src/decisionsClient.ts` for fail-closed policy safety and template/parameter routing. |
-| **OpenAI Responses API (`gpt-6.1-terra`)** | **Live at runtime** | `POST /v1/responses` (`strict: true` JSON Schema) in `seller-harness/src/responsesClient.ts` for dynamic discovery, creative config, and guardrail guidance. |
+| **Codex** | **Used (build-time)** | Parallel multi-track development guided by `AGENTS.md`, `prototypes/app/HANDOFF.md`, and `prototypes/app/skills/*/SKILL.md` (with MCP contract resources); TypeScript scaffolding, test authoring, and automated smoke/replay checks. *(Not claimed as an untrusted runtime browser sandbox.)* |
+| **OpenAI Decisions API (`gpt-6-luna`)** | **Live at runtime** | `POST /v1/decisions` in `prototypes/seller-harness/src/decisionsClient.ts` for fail-closed policy safety and template/parameter routing. |
+| **OpenAI Responses API (`gpt-6.1-terra`)** | **Live at runtime** | `POST /v1/responses` (`strict: true` JSON Schema) in `prototypes/seller-harness/src/responsesClient.ts` for dynamic discovery, creative config, and guardrail guidance. |
 | **Game generation (`gpt-6.2-sol`, optional `gpt-image-2.6-flare`)** | **In `feat/playables`** | Playable game generation pipeline in Guru's `playables/` module. |
 | **Agents API / GPT-Live voice / ChatGPT commerce** | **Future (not live)** | Documented roadmap extensions only; not implemented in today's demo. |
 
@@ -234,7 +234,7 @@ The user interface is **mobile-first** (designed for phone-sized vertical viewpo
 
 | Team member | Workstream | Contribution |
 |---|---|---|
-| Xavier Loo | UI/UX & App Layer | Mobile-first Next.js 16 app (`app/`), Seller Studio & Buyer Feed UI, HTTP API, server verdicts/replay loader, MCP servers, and harness bridge. |
+| Xavier Loo | UI/UX & App Layer | Mobile-first Next.js 16 app (`prototypes/app/`), Seller Studio & Buyer Feed UI, HTTP API, server verdicts/replay loader, MCP servers, and harness bridge. |
 | Frankie Kok | Product & Experience Strategy | Product strategy, Shopee/Sea ecosystem framing, buyer & seller journeys, design direction, and submission brief. |
 | Guru Prasath | Concept & Game Engine | Original Playable Commerce concept, game engine architecture, reusable mini-game mechanics (`feat/playables`). |
 | Syafiq Daniel (Ibn Ahmad ar-Raqmi) | AI & E-commerce | Live OpenAI Seller Harness (`gpt-6-luna` Decisions API + `gpt-6.1-terra` Responses API), dynamic product discovery, fail-closed safety guardrails, and deterministic voucher/budget validation. |
@@ -243,7 +243,7 @@ The user interface is **mobile-first** (designed for phone-sized vertical viewpo
 
 ```bash
 # App layer end-to-end API, MCP, harness bridge & deterministic replay checks
-cd app
+cd prototypes/app
 node scripts/test-replay.mjs
 node scripts/smoke-api.mjs http://localhost:3000
 node scripts/smoke-harness.mjs http://localhost:3000
@@ -288,13 +288,13 @@ Rewards are bounded by a merchant's approved campaign budget (for example, 100 �
 
 | Declaration | Verified details |
 |---|---|
-| Built exclusively during hackathon | Yes — all application code (`app/`), AI seller harness (`seller-harness/`), game engine (`playables/`), docs, tests, and journey diagrams were created on **5 December 2026** for the Sea × OpenAI Regional Codex Hackathon — Malaysia. |
+| Built exclusively during hackathon | Yes — all application code (`prototypes/app/`), AI seller harness (`prototypes/seller-harness/`), game engine (`playables/`), docs, tests, and journey diagrams were created on **5 December 2026** for the Sea × OpenAI Regional Codex Hackathon — Malaysia. |
 | Existing personal projects or pre-built code | **None.** |
-| Existing OSS libraries & frameworks (`app/package.json`) | `next` (`16.5.0`, MIT), `react` / `react-dom` (`19.3.1`, MIT), `tailwindcss` (`4.3.3`, MIT), `radix-ui` (`1.8.2`, MIT), `ai` (`7.1.1`, Apache-2.0), `@ai-sdk/react` (`4.0.196`, Apache-2.0), `@assistant-ui/react` (`0.15.38`, MIT), `@assistant-ui/react-ai-sdk` (`1.4.25`, MIT), `@modelcontextprotocol/server` & `@modelcontextprotocol/client` (`2.4.0`, MIT), `mcp-handler` (`2.5.0`, Apache-2.0), `embla-carousel-react` (`8.6.0`, MIT), `motion` (`15.0.1`, MIT), `lucide-react` (`1.87.0`, ISC), `zod` (`4.6.7`, MIT), `class-variance-authority` (`0.7.1`, Apache-2.0), `clsx` (`2.1.1`, MIT), `tailwind-merge` (`3.7.3`, MIT). |
-| Existing OSS libraries (`seller-harness/`) | Zero third-party runtime dependencies (Node.js native `fetch` / `node:http`); dev/build uses `typescript` (`~5.9.3`, Apache-2.0) and `tsx` (MIT). |
+| Existing OSS libraries & frameworks (`prototypes/app/package.json`) | `next` (`16.5.0`, MIT), `react` / `react-dom` (`19.3.1`, MIT), `tailwindcss` (`4.3.3`, MIT), `radix-ui` (`1.8.2`, MIT), `ai` (`7.1.1`, Apache-2.0), `@ai-sdk/react` (`4.0.196`, Apache-2.0), `@assistant-ui/react` (`0.15.38`, MIT), `@assistant-ui/react-ai-sdk` (`1.4.25`, MIT), `@modelcontextprotocol/server` & `@modelcontextprotocol/client` (`2.4.0`, MIT), `mcp-handler` (`2.5.0`, Apache-2.0), `embla-carousel-react` (`8.6.0`, MIT), `motion` (`15.0.1`, MIT), `lucide-react` (`1.87.0`, ISC), `zod` (`4.6.7`, MIT), `class-variance-authority` (`0.7.1`, Apache-2.0), `clsx` (`2.1.1`, MIT), `tailwind-merge` (`3.7.3`, MIT). |
+| Existing OSS libraries (`prototypes/seller-harness/`) | Zero third-party runtime dependencies (Node.js native `fetch` / `node:http`); dev/build uses `typescript` (`~5.9.3`, Apache-2.0) and `tsx` (MIT). |
 | Images & media assets | Team-created journey diagrams (`assets/seller-game-studio.webp`, `assets/shopee-buyer-journey.webp`) and live prototype screenshots (`docs/screenshots/`). |
-| AI / Codex usage | Build-time development via Codex/coding agents (`AGENTS.md`, `app/HANDOFF.md`, `app/skills/*/SKILL.md`, MCP contracts, automated tests); runtime OpenAI API calls to `gpt-6-luna` (Decisions API) and `gpt-6.1-terra` (Responses API) in `seller-harness/`, and `gpt-6.2-sol` in `feat/playables`. |
-| Mocked or simulated services | Sample product catalogue (`app/src/lib/mock-data.ts`), in-memory persistence (resets via `/api/demo/reset`), simulated vouchers (`simulated: true`), built-in mock chat/game fallbacks when external engines are offline; no live Shopee checkout, Coins, or payment integration. |
+| AI / Codex usage | Build-time development via Codex/coding agents (`AGENTS.md`, `prototypes/app/HANDOFF.md`, `prototypes/app/skills/*/SKILL.md`, MCP contracts, automated tests); runtime OpenAI API calls to `gpt-6-luna` (Decisions API) and `gpt-6.1-terra` (Responses API) in `prototypes/seller-harness/`, and `gpt-6.2-sol` in `feat/playables`. |
+| Mocked or simulated services | Sample product catalogue (`prototypes/app/src/lib/mock-data.ts`), in-memory persistence (resets via `/api/demo/reset`), simulated vouchers (`simulated: true`), built-in mock chat/game fallbacks when external engines are offline; no live Shopee checkout, Coins, or payment integration. |
 | Tests performed | `seller-harness`: TypeScript check + 12/12 unit tests passing (`npm run typecheck && npm test`); live OpenAI Decisions + Responses browser E2E verified with 0 console errors; `app`: replay determinism (`test-replay.mjs`), API/MCP/harness smoke scripts (`smoke-api.mjs`, `smoke-harness.mjs`, `mcp-smoke.mjs`). |
 
 **Declaration:** Our submitted project was built during the hackathon on 5 December 2026 by TeamBridge. We used only standard open-source frameworks/libraries listed above and OpenAI APIs; all commerce checkout and voucher issuance is clearly labelled as simulated (`simulated: true`).

@@ -51,7 +51,7 @@ Rules:
 
 export const GAME_MODULE_MD = `# GameModule contract
 
-A template is one ESM file served from \`app/public/games/{template}@{version}.js\` and registered with register_template
+A template is one ESM file served from \`prototypes/app/public/games/{template}@{version}.js\` and registered with register_template
 (moduleUrl \`/games/{template}@{version}.js\`). Types: contract://game-context.ts.
 
 \`\`\`ts

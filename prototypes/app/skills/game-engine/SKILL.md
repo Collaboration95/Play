@@ -33,7 +33,7 @@ Transcript: `docs/integrate-game-engine.md`. Tool tables: `docs/mcp.md`.
 
 ## 1. Build a GameModule
 
-One ESM file per template version at `app/public/games/{template}@{version}.js`
+One ESM file per template version at `prototypes/app/public/games/{template}@{version}.js`
 (template is `perfect-fill`, `cap-toss` or `case-match`).
 
 ```js
