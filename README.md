@@ -8,6 +8,8 @@
 
 A cap, a sponge, a raincoat. Boring things get scrolled past. Shopee Play turns each one into a tiny game in a swipe feed. **Play for 20 seconds, a mystery box opens to the real product, and a good score unlocks a voucher.** Sellers make the game by describing it in a chat, and it reaches every shopper's phone the moment they hit publish.
 
+[**Play the 16 minigames ↗**](https://18-139-127-128.sslip.io/arcade/mini/play/) · [**All games ↗**](https://18-139-127-128.sslip.io/arcade/)
+
 [**Open Shopee Play ↗**](https://playables.18-139-127-128.sslip.io/home) (pick shopper or seller) · [**Shop ↗**](https://playables.18-139-127-128.sslip.io) · [**Seller Studio ↗**](https://playables.18-139-127-128.sslip.io/studio)
 
 > **Everything runs from [`playables/`](playables/)**, the source code for our submission.
